@@ -46,6 +46,7 @@ export function NuevaEtapaForm() {
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit}
       style={{
         minWidth: '260px', flexShrink: 0, background: 'var(--color-blanco)',

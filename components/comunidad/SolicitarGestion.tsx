@@ -129,7 +129,7 @@ export function SolicitarGestion() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {status === 'error' && errorMsg && (
         <p
           className="p-4 [font-size:var(--text-sm)]"

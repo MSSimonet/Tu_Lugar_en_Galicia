@@ -134,7 +134,7 @@ export function FormularioContacto() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
 
       {status === 'error' && errorMsg && (
         <div

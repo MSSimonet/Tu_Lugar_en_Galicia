@@ -19,14 +19,14 @@ const INLINE_SCRIPT_HASHES = [
 ].join(' ')
 
 export async function middleware(req: NextRequest) {
-  // Un nonce criptográfico por request. Next.js App Router lee 'x-nonce' de los
-  // headers del request y estampa ese valor en todos los inline scripts que genera
-  // durante el streaming RSC (__next_f.push(...)), habilitando la hidratación de React.
+  // Un nonce criptográfico por request. Next.js NO lee 'x-nonce': para estampar el nonce en
+  // los inline scripts que genera (__next_f.push(...), sin los que React no hidrata) lo
+  // extrae del header Content-Security-Policy DEL REQUEST. Ver el set() más abajo.
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const { pathname } = req.nextUrl
 
   // Pasar el nonce al layout: headers() en app/layout.tsx lo lee y lo pone en
-  // el script anti-flash. Next.js también lo aplica a sus propios inline scripts.
+  // el script anti-flash. Solo cubre ese script, no los de Next.
   const requestHeaders = new Headers(req.headers)
   requestHeaders.set('x-nonce', nonce)
 
@@ -35,10 +35,6 @@ export async function middleware(req: NextRequest) {
   // ficha 360°, la ficha con token de Fase 1) — es un panel interno, no debe
   // mostrar la navegación ni el widget de cara al cliente.
   requestHeaders.set('x-admin-route', pathname.startsWith('/admin/') ? '1' : '0')
-
-  const response = NextResponse.next({
-    request: { headers: requestHeaders },
-  })
 
   const csp = [
     "default-src 'self'",
@@ -77,6 +73,16 @@ export async function middleware(req: NextRequest) {
     "form-action 'self'",
     "upgrade-insecure-requests",
   ].join('; ')
+
+  // La CSP va también en el REQUEST, no solo en la respuesta: es de donde Next saca el nonce.
+  // `next start` copia los headers de respuesta del middleware al request y tapa la omisión;
+  // Vercel no lo hace. Sin esta línea todo funciona en local, pero en Vercel el navegador
+  // bloquea los scripts de Next y ninguna página hidrata (React error #412).
+  requestHeaders.set('Content-Security-Policy', csp)
+
+  const response = NextResponse.next({
+    request: { headers: requestHeaders },
+  })
 
   const isSensitiveRoute =
     pathname.startsWith('/admin/') ||

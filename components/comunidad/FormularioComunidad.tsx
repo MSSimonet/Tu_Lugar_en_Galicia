@@ -298,7 +298,7 @@ export function FormularioComunidad() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-10">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-10">
 
       {status === 'error' && errorMsg && (
         <div

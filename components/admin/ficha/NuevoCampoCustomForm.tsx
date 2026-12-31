@@ -89,6 +89,7 @@ export function NuevoCampoCustomForm() {
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit}
       style={{
         display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px',
