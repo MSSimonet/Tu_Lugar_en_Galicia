@@ -8,9 +8,8 @@
   "observability": { "enabled": true },
   "triggers": {
     // Horas en UTC. Tienen que coincidir con las claves de TAREAS en src/tareas.ts.
-    // Se usa MON y no 1: en Cloudflare 1 es domingo, en GitHub Actions es lunes.
-    "crons": ["0 * * * *", "30 * * * *", "0 8 * * MON"]
+    "crons": ["0 * * * *", "30 * * * *", "15 * * * *"]
   }
-  // Secretos (se cargan con `wrangler secret put`, nunca acá):
-  // INTERNAL_API_SECRET y HEALTHCHECKS_PING_KEY
+  // Secretos (los carga scripts\robot.cmd, nunca van acá):
+  // WORKER_API_SECRET, VERCEL_BYPASS_SECRET y HEALTHCHECKS_PING_URLS
 }

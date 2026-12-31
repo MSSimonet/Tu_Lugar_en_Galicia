@@ -13,6 +13,9 @@
 # `eol=lf` fija LF tanto en el índice como al hacer checkout, en todos los sistemas.
 * text=auto eol=lf
 
+# Los .cmd son la excepción: cmd.exe puede leer mal un archivo por lotes con fines de línea LF.
+*.cmd text eol=crlf
+
 # Binarios declarados a mano además de la detección automática: son las extensiones que este
 # repo realmente tiene, y una marca explícita evita que un archivo raro se cuele como texto y
 # git intente normalizarlo (lo que lo corrompería).
