@@ -101,3 +101,8 @@ tmp-referencia/
 # Cloudflare Workers — estado local y secretos de desarrollo
 .wrangler/
 .dev.vars*
+
+# Archivos locales de otras herramientas y de Windows
+.codex/
+.impeccable/
+desktop.ini

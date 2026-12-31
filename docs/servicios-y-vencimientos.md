@@ -17,11 +17,15 @@ La inactividad fue solo la mitad del problema. La otra mitad fue que nadie recib
 
 ### Estado al 31/12/2026
 
-- **Nada automático mantiene activas Supabase ni Upstash** hasta que se ponga en marcha el robot
-  (`scripts\robot.cmd`, después de integrar la rama en `main`).
-- El cron de Vercel `/api/admin/resumen-diario` sí corre: el 31/12 a las 07:52 UTC atravesó el bloqueo
+- **El robot está en marcha.** `scripts\robot.cmd` terminó sin fallas. Cada hora, el Worker de Cloudflare
+  llama a `/api/admin/salud`, que usa de verdad Supabase y Upstash, y comprueba Instagram y el resumen
+  diario. Hay un aviso por servicio en Healthchecks.io, y los emails de prueba llegaron.
+- El cron de Vercel `/api/admin/resumen-diario` sí corría: el 31/12 a las 07:52 UTC atravesó el bloqueo
   y llegó al endpoint, que respondió 401. El endpoint exigía el header `x-vercel-cron: 1`, que Vercel no
-  documenta. Se quitó ese control; `CRON_SECRET` sigue siendo obligatorio.
+  documenta. Se quitó ese control; `CRON_SECRET` sigue siendo obligatorio. La primera ejecución con el
+  arreglo es la del 01/01/2027.
+- Vercel: la verificación en dos pasos está activada y el login de `/admin` funciona en producción. El
+  bloqueo de acceso (All Deployments) sigue activo.
 - Supabase y Upstash están en el plan gratis.
 - No hay ninguna cuenta de Instagram conectada: el feed del Home está vacío por eso, no por un error.
 - Clima (AEMET) y contadores (Google Sheets) funcionan.
@@ -64,11 +68,21 @@ sepa el mismo día.
 
 ## Calendario
 
-- **Antes del 20/01/2027:** 2FA en Vercel.
 - **Julio de 2027:** comprobar que las tareas de Vercel siguieron corriendo tras el paso a Schedules.
 - **Una vez por mes:** abrir la agenda de Cal.com.
 - **Una vez por año:** entrar en Healthchecks.io, Cloudflare, Resend y Google, y revisar este documento
   y la versión de Graph API (`lib/instagram/graph.ts`).
+
+## Pendientes
+
+| Pendiente | Cuándo | Nota |
+|---|---|---|
+| **A04:** datos legales de Silvana en la política de privacidad | Antes de abrir la web | `app/politica-de-privacidad/page.tsx` sigue con datos sin completar |
+| Quitar el bloqueo de Vercel (All Deployments) | Después de A04 | Es lo que publica el sitio. El robot usa una llave propia, así que sigue funcionando |
+| Vercel Pro | Antes de abrir la web | El plan Hobby es solo para uso personal y no comercial |
+| Dominio | Antes de abrir la web | Todavía sin contratar. Renovación automática y tarjeta vigente desde el primer día |
+| Conectar Instagram | Cuando se quiera mostrar el feed | Ejecutar antes la migración `0013` en Supabase, y conectar con un token de usuario del sistema |
+| Supabase Pro | Antes de recibir clientes | El plan gratis se pausa por inactividad y no incluye copias de seguridad |
 
 ## Fuentes
 
