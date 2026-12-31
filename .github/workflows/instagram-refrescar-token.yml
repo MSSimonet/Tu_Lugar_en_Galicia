@@ -8,8 +8,25 @@ jobs:
   refrescar:
     runs-on: ubuntu-latest
     steps:
+      # Mismo control que upstash-keepalive.yml: `curl -f` da por bueno un 302 al login de
+      # Vercel. Se exige un 2xx y la respuesta del endpoint, sin `-L` a propósito.
       - name: Llamar endpoint de refresco
+        env:
+          URL: https://tu-lugar-en-galicia.vercel.app/api/admin/instagram/refrescar-token
+          INTERNAL_API_SECRET: ${{ secrets.INTERNAL_API_SECRET }}
         run: |
-          curl -f -X GET \
-            -H "Authorization: Bearer ${{ secrets.INTERNAL_API_SECRET }}" \
-            https://tu-lugar-en-galicia.vercel.app/api/admin/instagram/refrescar-token
+          status=$(curl -sS --max-time 60 -o respuesta.txt -w '%{http_code}' \
+            -H "Authorization: Bearer $INTERNAL_API_SECRET" "$URL") || {
+            echo "::error::No se pudo conectar con la app"
+            exit 1
+          }
+          case "$status" in
+            2??) ;;
+            3??) echo "::error::HTTP $status: redirección, la llamada no llegó a la app (¿Deployment Protection de Vercel activa?)"; exit 1 ;;
+            *) echo "::error::HTTP $status: el refresco del token no se completó"; exit 1 ;;
+          esac
+          if ! grep -q '"ok":true' respuesta.txt; then
+            echo "::error::HTTP $status, pero la respuesta no es la del endpoint"
+            exit 1
+          fi
+          echo "Llamada correcta (HTTP $status)"
