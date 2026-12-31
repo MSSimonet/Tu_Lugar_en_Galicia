@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthorized } from '@/lib/admin/auth'
+import { registrarLatido } from '@/lib/admin/latidos'
 import { listRecordsPorCalificacion, patchRecord, type LeadRecord } from '@/lib/admin/leadsRepo'
 import { generateScopedToken } from '@/lib/admin/tokens'
 import { sendEmail } from '@/lib/admin/email'
@@ -337,12 +338,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
-  // Defense in depth: if CRON_SECRET used, require the x-vercel-cron header
-  const cronSecret = process.env.CRON_SECRET
-  const auth = req.headers.get('authorization') ?? ''
-  if (cronSecret && auth === `Bearer ${cronSecret}` && req.headers.get('x-vercel-cron') !== '1') {
-    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
-  }
+  // No exigir además un header propio de Vercel Cron: se pedía `x-vercel-cron: 1`, que Vercel no
+  // documenta, y todas las ejecuciones terminaban en 401 sin que nadie se enterara (31/12/2026).
+  // CRON_SECRET es el control que indica Vercel.
 
   const silvanaEmail = process.env.SILVANA_EMAIL
   if (!silvanaEmail) {
@@ -419,6 +417,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const status = err instanceof Error ? err.message.match(/^Resend error (\d+)/)?.[1] : undefined
     console.error(`[resumen-diario] Resend error — status: ${status ?? 'desconocido'}, ts: ${new Date().toISOString()}`)
     return NextResponse.json({ error: 'Error enviando mail' }, { status: 500 })
+  }
+
+  // /api/admin/salud avisa por email si pasan más de 26 horas sin esta marca.
+  try {
+    await registrarLatido('resumen-diario')
+  } catch (err) {
+    console.error('[resumen-diario] no se pudo registrar el latido:', err instanceof Error ? err.name : 'unknown')
   }
 
   const total = potencial.length + enDesarrollo.length
