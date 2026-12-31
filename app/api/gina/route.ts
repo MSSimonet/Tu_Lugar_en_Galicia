@@ -105,12 +105,20 @@ export async function POST(req: NextRequest) {
   // modernos siempre envían Origin en requests POST (verificado en vivo: fetch same-origin
   // desde el propio sitio llega con Origin seteado). Un Origin ausente en este endpoint
   // solo puede venir de un cliente no-navegador (curl, script) — se rechaza.
+  //
+  // Los dos localhost de desarrollo son necesarios los dos: `npm run dev` corre
+  // `next dev -H 127.0.0.1` (package.json), así que la URL que el propio servidor imprime
+  // y abre es `http://127.0.0.1:3000` — el navegador manda ESE Origin, no "localhost".
+  // Reportado el 2026-09-03: Gina fallaba con 403 en todas las respuestas al abrir la app
+  // por la URL que el dev server imprime; confirmado en vivo que el mismo click por
+  // localhost:3000 da 200 y por 127.0.0.1:3000 daba 403 antes de este fix.
   const origin = req.headers.get('origin')
   const allowedOrigins = [
     'https://tu-lugar-en-galicia.vercel.app',
     process.env.NEXT_PUBLIC_SITE_URL,
     process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
     process.env.NODE_ENV === 'development' && 'http://localhost:3000',
+    process.env.NODE_ENV === 'development' && 'http://127.0.0.1:3000',
   ].filter((x): x is string => Boolean(x))
 
   if (!origin || !allowedOrigins.includes(origin)) {
