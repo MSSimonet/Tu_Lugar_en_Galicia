@@ -77,3 +77,56 @@ describe('middleware — canonicalización de rutas de admin percent-encoded', (
     expect(res.status).not.toBe(307)
   })
 })
+
+/**
+ * El nonce de la CSP tiene que llegar a Next por el REQUEST.
+ *
+ * Next lo extrae del header Content-Security-Policy del request para estampar sus inline scripts.
+ * Si solo va en la respuesta, en Vercel el navegador los bloquea y ninguna página hidrata. En
+ * local no se nota (`next start` copia los headers de respuesta al request), así que esta prueba
+ * mira directamente lo que el middleware le pasa al render.
+ */
+describe('middleware — nonce de la CSP', () => {
+  const NONCE = /'nonce-([^']+)'/
+
+  it.each(['/admin/login', '/contacto', '/conocernos', '/comunidad', '/'])(
+    'pasa al render la misma CSP con nonce que manda al navegador: %s',
+    async ruta => {
+      // Act
+      const res = await middleware(req(ruta))
+
+      // Assert — Next codifica los headers de request sobrescritos con estos prefijos
+      const cspRespuesta = res.headers.get('content-security-policy')
+      const nonce = cspRespuesta?.match(NONCE)?.[1]
+      expect(nonce).toBeTruthy()
+      expect(res.headers.get('x-middleware-override-headers')?.split(',')).toContain('content-security-policy')
+      expect(res.headers.get('x-middleware-request-content-security-policy')).toBe(cspRespuesta)
+      expect(res.headers.get('x-middleware-request-x-nonce')).toBe(nonce)
+    },
+  )
+
+  it('usa un nonce distinto en cada request', async () => {
+    // Act
+    const [a, b] = await Promise.all([middleware(req('/contacto')), middleware(req('/contacto'))])
+
+    // Assert
+    const nonces = [a, b].map(r => r.headers.get('content-security-policy')?.match(NONCE)?.[1])
+    expect(nonces[0]).not.toBe(nonces[1])
+  })
+
+  it('descarta la CSP que mande el cliente en el request', async () => {
+    // Arrange
+    const falsa = "script-src 'nonce-elegidoPorElCliente'"
+    const peticion = new NextRequest('http://localhost:3000/contacto', {
+      headers: { 'content-security-policy': falsa },
+    })
+
+    // Act
+    const res = await middleware(peticion)
+
+    // Assert
+    expect(res.headers.get('x-middleware-request-content-security-policy')).toBe(
+      res.headers.get('content-security-policy'),
+    )
+  })
+})

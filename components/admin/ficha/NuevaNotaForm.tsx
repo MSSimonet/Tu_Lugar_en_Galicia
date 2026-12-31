@@ -42,7 +42,7 @@ export function NuevaNotaForm({ leadId }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <form method="post" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div style={{ display: 'flex', gap: '16px' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontFamily: 'var(--font-ui)', color: 'var(--color-granito)' }}>
           <input type="radio" name="tipo" checked={tipo === 'nota'} onChange={() => setTipo('nota')} />

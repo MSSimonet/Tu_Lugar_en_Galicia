@@ -1136,9 +1136,10 @@ De paso: el aviso del hook de diseño sobre easing de rebote (`cubic-bezier(0.34
 | `/api/marcador` | GET | — | Lee Google Sheets → métricas El Marcador |
 | `/api/clima/[ciudad]` | GET | — | Clima por ciudad (AEMET) |
 | `/api/plan/[recordId]/pdf` | GET | `verifyAdminToken(recordId, token)` HMAC-SHA256 | Genera PDF personalizado |
-| `/api/admin/resumen-diario` | GET | `Authorization: Bearer INTERNAL_API_SECRET` + x-vercel-cron | Cron diario 08:00 → mail Silvana |
+| `/api/admin/resumen-diario` | GET | `Authorization: Bearer CRON_SECRET` o `INTERNAL_API_SECRET` | Vercel Cron diario 07:00 UTC → mail Silvana |
 | `/api/admin/habilitar-agenda/[recordId]` | POST | Token HMAC en query param | Genera código agenda, mail al cliente |
-| `/api/admin/recordatorio-silvana` | GET | `Authorization: Bearer INTERNAL_API_SECRET` | Cron horario → recordatorio 1h antes |
+| `/api/admin/recordatorio-silvana` | GET | `Authorization: Bearer WORKER_API_SECRET` o `INTERNAL_API_SECRET` | Worker de Cloudflare, cada hora → recordatorio 1h antes |
+| `/api/admin/salud` | GET | `Authorization: Bearer WORKER_API_SECRET` o `INTERNAL_API_SECRET` | Worker de Cloudflare, cada hora → controla Supabase, Upstash, Instagram y el resumen diario |
 | `/api/admin/expirar-codigos` | GET | `Authorization: Bearer INTERNAL_API_SECRET` | Expira códigos >7 días |
 | `/api/webhooks/calcom` | POST | HMAC-SHA256 `X-Cal-Signature-256` (`CALCOM_WEBHOOK_SECRET`) | Webhook Cal.com → actualiza Supabase + mail Silvana |
 
@@ -1158,11 +1159,13 @@ De paso: el aviso del hook de diseño sobre easing de rebote (`cubic-bezier(0.34
 | `lib/plan/generarPdf.tsx` | Renderer React-PDF. |
 | `docs/contenido/tramites-galicia.md` | Catálogo 55 trámites (fuente de verdad) |
 
-### GitHub Actions
+### Tareas programadas
 
-| Workflow | Trigger | Propósito |
-|---|---|---|
-| `.github/workflows/recordatorio-silvana.yml` | `cron: '0 * * * *'` | Recordatorio 1h antes de cita |
+| Dónde | Qué corre |
+|---|---|
+| Worker de Cloudflare | Recordatorio, renovación de Instagram y control de salud, cada hora. Ver `workers/tareas-programadas/README.md` |
+| Vercel Cron (`vercel.json`) | Resumen diario |
+| GitHub Actions | Ninguna: solo `tests.yml`, en cada push |
 
 ---
 

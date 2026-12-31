@@ -97,3 +97,7 @@ storybook-static
 # replicar una animación. No es contenido del proyecto: no se publica (por eso
 # no vive en /public) ni se commitea.
 tmp-referencia/
+
+# Cloudflare Workers — estado local y secretos de desarrollo
+.wrangler/
+.dev.vars*

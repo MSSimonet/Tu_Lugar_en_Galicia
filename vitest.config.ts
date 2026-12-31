@@ -23,8 +23,8 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           // middleware.test.ts vive en la raíz porque prueba middleware.ts (raíz); el resto
-          // de los tests unitarios viven en lib/.
-          include: ['lib/**/*.test.ts', 'middleware.test.ts'],
+          // de los tests unitarios viven en lib/ y workers/.
+          include: ['lib/**/*.test.ts', 'workers/**/*.test.ts', 'middleware.test.ts'],
         },
         resolve: {
           // Necesario y no heredable: el proyecto de Storybook resuelve `@/` por su propio

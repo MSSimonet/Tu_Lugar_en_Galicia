@@ -61,6 +61,7 @@ export default function AdminLoginPage() {
       }}
     >
       <form
+        method="post"
         onSubmit={handleSubmit}
         style={{
           background: 'var(--color-blanco)',

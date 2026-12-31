@@ -13,6 +13,9 @@
 # `eol=lf` fija LF tanto en el índice como al hacer checkout, en todos los sistemas.
 * text=auto eol=lf
 
+# Los .cmd son la excepción: cmd.exe puede leer mal un archivo por lotes con fines de línea LF.
+*.cmd text eol=crlf
+
 # Binarios declarados a mano además de la detección automática: son las extensiones que este
 # repo realmente tiene, y una marca explícita evita que un archivo raro se cuele como texto y
 # git intente normalizarlo (lo que lo corrompería).
@@ -21,6 +24,7 @@
 *.avif binary
 *.ico  binary
 *.mp4  binary
+*.woff2 binary
 
 # Nota sobre los .ps1: se quedan en LF, sin excepción para CRLF. Ya estaban en LF en índice y
 # en disco, y `.claude/session-start.ps1` se ejecuta en cada arranque de sesión sin problemas,

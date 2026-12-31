@@ -109,6 +109,7 @@ export function FormularioDiagnostico() {
 
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={handleSubmit}
       noValidate

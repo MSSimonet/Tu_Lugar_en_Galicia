@@ -1,0 +1,15 @@
+{
+  "name": "tlg-tareas-programadas",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Sin URL pública: el Worker solo se ejecuta por horario.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": {
+    // Horas en UTC. Tienen que coincidir con las claves de TAREAS en src/tareas.ts.
+    "crons": ["0 * * * *", "30 * * * *", "15 * * * *"]
+  }
+  // Secretos (los carga scripts\robot.cmd, nunca van acá):
+  // WORKER_API_SECRET, VERCEL_BYPASS_SECRET y HEALTHCHECKS_PING_URLS
+}
