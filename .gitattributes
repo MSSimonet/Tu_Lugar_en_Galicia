@@ -21,6 +21,7 @@
 *.avif binary
 *.ico  binary
 *.mp4  binary
+*.woff2 binary
 
 # Nota sobre los .ps1: se quedan en LF, sin excepción para CRLF. Ya estaban en LF en índice y
 # en disco, y `.claude/session-start.ps1` se ejecuta en cada arranque de sesión sin problemas,

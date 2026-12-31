@@ -48,9 +48,8 @@ export async function middleware(req: NextRequest) {
     // de forma masiva (cientos de usos); los hashes/nonces de CSP no cubren
     // atributos style="", solo <style> como elemento — migrarlo requeriría
     // reescribir el enfoque de estilos del proyecto, no solo agregar CSP.
-    // (fonts.googleapis.com ya no hace falta acá: next/font/google descarga
-    // las fuentes en build time y las sirve desde /_next/static/media — no
-    // hay ningún request en runtime a Google Fonts, verificado en preview.)
+    // (fonts.googleapis.com no hace falta: las fuentes están en app/fuentes y
+    // se sirven desde /_next/static/media.)
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     // https://*.tile.openstreetmap.org: tiles del mapa de Comunidad de Acogida (Leaflet.js).

@@ -171,7 +171,7 @@ export function Footer() {
                 style={{ width: '1px', height: '36px', backgroundColor: 'var(--color-laton-borde)', flexShrink: 0 }}
               />
               <span style={{
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
+                fontFamily: "var(--font-cormorant), Georgia, serif",
                 fontSize: '20px',
                 fontWeight: 400,
                 fontStyle: 'italic',
@@ -187,7 +187,7 @@ export function Footer() {
             {/* Tagline — C4: serif itálico dorado */}
             <p
               style={{
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
+                fontFamily: "var(--font-cormorant), Georgia, serif",
                 fontSize: '15px',
                 fontWeight: 400,
                 fontStyle: 'italic',

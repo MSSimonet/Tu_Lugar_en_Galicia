@@ -1,11 +1,16 @@
 import NextAuth from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
-import { compare } from 'bcryptjs'
 import {
   segundosDeBloqueo,
   registrarFalloDeLogin,
   limpiarFallosDeLogin,
 } from '@/lib/admin/loginAttempts'
+import {
+  esHashBcrypt,
+  normalizarEmail,
+  normalizarHash,
+  passwordCoincide,
+} from '@/lib/admin/credencialesAdmin'
 
 // Sesión de admin: 12 horas. Es un panel interno de un solo usuario (Silvana),
 // no hace falta la duración larga de un producto consumer.
@@ -30,8 +35,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: 'Contraseña', type: 'password' },
       },
       async authorize(credentials) {
-        const adminEmail = process.env.ADMIN_EMAIL
-        const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH
+        const adminEmail = normalizarEmail(process.env.ADMIN_EMAIL ?? '')
+        const adminPasswordHash = normalizarHash(process.env.ADMIN_PASSWORD_HASH ?? '')
 
         // Fail-closed: si las variables de entorno no están configuradas,
         // no se autentica a nadie.
@@ -39,10 +44,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           console.error('[auth] FALLO: env faltante (ADMIN_EMAIL o ADMIN_PASSWORD_HASH)')
           return null
         }
+        // Un hash mal copiado nunca coincide y se confunde con una contraseña incorrecta.
+        if (!esHashBcrypt(adminPasswordHash)) {
+          console.error('[auth] FALLO: ADMIN_PASSWORD_HASH no tiene formato bcrypt')
+          return null
+        }
 
-        const email = credentials?.email
+        const emailRecibido = credentials?.email
         const password = credentials?.password
-        if (typeof email !== 'string' || typeof password !== 'string') return null
+        if (typeof emailRecibido !== 'string' || typeof password !== 'string') return null
+        const email = normalizarEmail(emailRecibido)
         if (email !== adminEmail) return null
 
         // Límite de intentos por CUENTA, además del rate limit por IP del route handler.
@@ -54,9 +65,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Tampoco se distingue el motivo hacia afuera — bloqueado y contraseña incorrecta
         // devuelven lo mismo, para no confirmarle a un atacante que dio con la cuenta.
         try {
-          if ((await segundosDeBloqueo(email)) > 0) return null
+          const espera = await segundosDeBloqueo(email)
+          if (espera > 0) {
+            console.warn('[auth] cuenta bloqueada por intentos fallidos', { segundos: espera })
+            return null
+          }
 
-          const isValid = await compare(password, adminPasswordHash)
+          const isValid = await passwordCoincide(password, adminPasswordHash)
           if (!isValid) {
             await registrarFalloDeLogin(email)
             return null
@@ -64,6 +79,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           await limpiarFallosDeLogin(email)
         } catch {
+          console.error('[auth] FALLO: no se pudo consultar Upstash (fail-closed)')
           return null
         }
 
