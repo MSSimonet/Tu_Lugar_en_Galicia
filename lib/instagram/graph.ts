@@ -11,9 +11,16 @@
  * /{ig-user-id}/media. El refresco periódico extiende el long-lived user token
  * (grant_type=fb_exchange_token reusando el propio token) y vuelve a derivar el Page Access
  * Token — Meta no expone un refresh directo del Page token.
+ *
+ * Alternativa sin vencimiento: el token de un usuario del sistema de Meta (Business Manager), que
+ * no depende de la sesión de una persona. Sigue la misma cadena desde /me/accounts, siempre que el
+ * usuario del sistema tenga asignada la Página. Algunas empresas solo pueden generarlo con 60 días
+ * de validez; por eso el vencimiento se le pregunta a Meta (inspeccionarToken) y no se supone.
  */
 
-const GRAPH_VERSION = 'v22.0'
+// v27.0: publicada el 04/11/2026, sin fecha de fin anunciada. Meta mantiene cada versión unos dos
+// años: https://developers.facebook.com/documentation/development/graph-api/changelog
+const GRAPH_VERSION = 'v27.0'
 const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`
 
 interface TokenResponse {
@@ -75,16 +82,55 @@ export async function exchangeCodeForShortLivedToken(
 export async function exchangeLongLivedUserToken(
   userToken: string,
 ): Promise<{ accessToken: string; expiresAt: string }> {
+  return canjearToken(userToken)
+}
+
+async function canjearToken(
+  token: string,
+  extra: Record<string, string> = {},
+): Promise<{ accessToken: string; expiresAt: string }> {
   const url = new URL(`${GRAPH_BASE}/oauth/access_token`)
   url.searchParams.set('grant_type', 'fb_exchange_token')
   url.searchParams.set('client_id', appId())
   url.searchParams.set('client_secret', appSecret())
-  url.searchParams.set('fb_exchange_token', userToken)
+  url.searchParams.set('fb_exchange_token', token)
+  for (const [clave, valor] of Object.entries(extra)) url.searchParams.set(clave, valor)
 
   const res = await fetch(url, { cache: 'no-store' })
   if (!res.ok) throw new Error(`Facebook oauth/access_token (fb_exchange_token) error — status: ${res.status}`)
   const json = (await res.json()) as TokenResponse
   return { accessToken: json.access_token, expiresAt: expiresAtFrom(json.expires_in) }
+}
+
+export interface EstadoToken {
+  valido: boolean
+  esDeSistema: boolean
+  /** ISO 8601, o null si no vence. */
+  expiresAt: string | null
+}
+
+/** Pregunta a Meta si un token sigue vigente, de qué tipo es y cuándo vence. */
+export async function inspeccionarToken(token: string): Promise<EstadoToken> {
+  const url = new URL(`${GRAPH_BASE}/debug_token`)
+  url.searchParams.set('input_token', token)
+  url.searchParams.set('access_token', `${appId()}|${appSecret()}`)
+
+  const res = await fetch(url, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`Facebook debug_token error — status: ${res.status}`)
+  const { data } = (await res.json()) as {
+    data?: { is_valid?: boolean; type?: string; app_id?: string; expires_at?: number }
+  }
+  return {
+    valido: data?.is_valid === true && data.app_id === appId(),
+    esDeSistema: data?.type === 'SYSTEM_USER',
+    // Meta informa 0 cuando el token no vence.
+    expiresAt: data?.expires_at ? new Date(data.expires_at * 1000).toISOString() : null,
+  }
+}
+
+/** Renueva por 60 días un token de usuario del sistema de los que vencen. */
+export async function renovarTokenDeSistema(token: string): Promise<{ accessToken: string; expiresAt: string }> {
+  return canjearToken(token, { set_token_expires_in_60_days: 'true' })
 }
 
 export interface CuentaInstagramConectada {
@@ -100,14 +146,14 @@ interface PageConIg {
 }
 
 /**
- * Recorre las Páginas de Facebook que administra el usuario y devuelve la primera que tenga
+ * Recorre las Páginas de Facebook que administra el usuario (o el usuario del sistema) y devuelve la primera que tenga
  * una cuenta de Instagram profesional vinculada — es lo que necesitamos para leer /media.
  * Lanza si el usuario no administra ninguna Página con Instagram vinculado.
  */
-export async function fetchPaginaConInstagram(longLivedUserToken: string): Promise<CuentaInstagramConectada> {
+export async function fetchPaginaConInstagram(userToken: string): Promise<CuentaInstagramConectada> {
   const url = new URL(`${GRAPH_BASE}/me/accounts`)
   url.searchParams.set('fields', 'id,access_token,instagram_business_account')
-  url.searchParams.set('access_token', longLivedUserToken)
+  url.searchParams.set('access_token', userToken)
 
   const res = await fetch(url, { cache: 'no-store' })
   if (!res.ok) throw new Error(`Facebook /me/accounts error — status: ${res.status}`)
