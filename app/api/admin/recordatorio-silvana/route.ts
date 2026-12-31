@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isAuthorized } from '@/lib/admin/auth'
+import { isAuthorizedTarea } from '@/lib/admin/auth'
 import { getLeadsConCitaProxima, type LeadRecord } from '@/lib/admin/leadsRepo'
 import { generateScopedToken } from '@/lib/admin/tokens'
 import { sendEmail, escapeHtml } from '@/lib/admin/email'
@@ -229,7 +229,7 @@ function buildEmail(records: LeadRecord[], siteUrl: string): string {
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedTarea(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 
