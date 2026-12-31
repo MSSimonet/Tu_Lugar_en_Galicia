@@ -216,7 +216,7 @@ Fuentes de referencia: `/docs/gina-flujo.md` y `/docs/gina-barandas.md`.
 > **Corregido el 2026-08-11.** Esta sección describía una integración con **Behold.so** que
 > nunca llegó a producción y hace tiempo quedó descartada. `NEXT_PUBLIC_BEHOLD_WIDGET_ID` no
 > tiene **una sola referencia** en el código. El feed real ya está implementado con la
-> **Instagram Graph API** (`graph.facebook.com` v22.0) vía "Inicio de sesión con Facebook", y
+> **Instagram Graph API** (`graph.facebook.com` v27.0) vía "Inicio de sesión con Facebook", y
 > los tokens se guardan en **Supabase** (tabla `instagram_tokens`, migraciones 0008 y 0009).
 
 **Hablar con Silvana antes de activar.**
