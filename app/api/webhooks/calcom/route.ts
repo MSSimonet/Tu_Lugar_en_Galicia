@@ -28,11 +28,18 @@ function verifySignature(rawBody: string, sig: string | null): boolean {
 
 interface CalPayload {
   triggerEvent: string
-  payload: {
+  /** Falta en los eventos que no se atienden (MEETING_STARTED, por ejemplo, va sin envoltorio). */
+  payload?: {
     startTime?: string
-    attendees?: Array<{ name: string; email: string }>
+    attendees?: Array<{ name?: string; email?: string }>
     location?: string
   }
+}
+
+/** Eventos que dejan una cita en pie, con el título del mail que recibe Silvana. */
+const TITULOS: Record<string, string> = {
+  BOOKING_CREATED: 'Nueva cita',
+  BOOKING_RESCHEDULED: 'Cita cambiada de fecha',
 }
 
 // ── Helpers de formato ────────────────────────────────────────────────────────
@@ -54,17 +61,31 @@ function formatHora(iso: string): string {
 // ── Template de mail de confirmación a Silvana ────────────────────────────────
 
 function buildConfirmacionEmail(
+  titulo:     string,
   nombre:     string,
   email:      string,
   fechaLarga: string,
   hora:       string,
   plataforma: string,
-  profileUrl: string,
+  /** `null` si la persona reservó con un correo que no es el de ningún lead. */
+  profileUrl: string | null,
 ): string {
   const fechaCap  = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)
   const nombreSafe     = escapeHtml(nombre)
   const emailSafe       = escapeHtml(email)
   const plataformaSafe = escapeHtml(plataforma)
+
+  const pie = profileUrl
+    ? `<a href="${profileUrl}"
+                       style="display:inline-block;padding:10px 20px;background:#1E1C19;color:#ffffff;
+                              text-decoration:none;border-radius:4px;font-size:12px;font-weight:500;
+                              letter-spacing:0.04em;font-family:Arial,sans-serif;">
+                      Ver perfil completo &rarr;
+                    </a>`
+    : `<p style="margin:0;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#555;">
+                      Este correo no es el de ningún lead del panel: puede haber reservado con otro
+                      distinto del que dejó en el cuestionario.
+                    </p>`
 
   const rows = `
           <tr>
@@ -74,7 +95,7 @@ function buildConfirmacionEmail(
                 Tu Lugar en Galicia &mdash; Admin
               </p>
               <p style="margin:0;font-family:Georgia,serif;font-size:18px;color:#FFFCF7;font-weight:400;">
-                &#10003; Nueva cita confirmada
+                &#10003; ${titulo}
               </p>
             </td>
           </tr>
@@ -130,12 +151,7 @@ function buildConfirmacionEmail(
               <table cellpadding="0" cellspacing="0">
                 <tr>
                   <td>
-                    <a href="${profileUrl}"
-                       style="display:inline-block;padding:10px 20px;background:#1E1C19;color:#ffffff;
-                              text-decoration:none;border-radius:4px;font-size:12px;font-weight:500;
-                              letter-spacing:0.04em;font-family:Arial,sans-serif;">
-                      Ver perfil completo &rarr;
-                    </a>
+                    ${pie}
                   </td>
                 </tr>
               </table>
@@ -176,20 +192,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 })
   }
 
-  // Ignorar eventos que no sean BOOKING_CREATED
-  if (data.triggerEvent !== 'BOOKING_CREATED') {
+  const cancelada = data.triggerEvent === 'BOOKING_CANCELLED'
+  if (!cancelada && !Object.hasOwn(TITULOS, data.triggerEvent)) {
     return NextResponse.json({ ok: true })
   }
 
-  const { startTime, attendees, location } = data.payload
-  const attendee = attendees?.[0]
+  const { startTime, attendees, location } = data.payload ?? {}
+  const clientEmail = attendees?.[0]?.email
 
-  if (!attendee?.email || !startTime) {
-    console.error('[calcom] Payload BOOKING_CREATED incompleto — faltan campos: startTime o attendees')
+  if (!clientEmail || !startTime || Number.isNaN(Date.parse(startTime))) {
+    console.error(`[calcom] Payload ${data.triggerEvent} incompleto — faltan campos: startTime o attendees`)
     return NextResponse.json({ ok: true }) // no bloquear Cal.com
   }
 
-  const { name: nombre, email: clientEmail } = attendee
+  const titulo     = TITULOS[data.triggerEvent]
+  const nombre     = attendees?.[0]?.name || clientEmail
   const fechaLarga = formatFechaLarga(startTime)
   const horaCita   = formatHora(startTime)
   const plataforma = location && location !== 'integrations:google_meet' && location !== 'integrations:zoom_video'
@@ -204,6 +221,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (err) {
     console.error(`[calcom] Error buscando lead por email — ts: ${new Date().toISOString()}`, err instanceof Error ? err.name : 'unknown')
     // Continuamos sin lead — al menos notificamos a Silvana
+  }
+
+  if (cancelada) {
+    // Solo si es la cita anotada: cancelar una reserva vieja no puede borrar la vigente.
+    // A Silvana ya le avisa Cal.com; acá importa que no salga el recordatorio de una hora antes.
+    if (record && Date.parse(String(record.fields.fechaCita)) === Date.parse(startTime)) {
+      try {
+        await patchRecord(record.id, { citaAgendada: false, fechaCita: null, horaCita: null, plataformaVideollamada: null })
+      } catch (err) {
+        console.error(`[calcom] no se pudo anular la cita — recordId: ${record.id}, ts: ${new Date().toISOString()}`, err instanceof Error ? err.name : 'unknown')
+      }
+    }
+    return NextResponse.json({ ok: true })
   }
 
   const silvanaEmail = process.env.SILVANA_EMAIL
@@ -227,8 +257,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       tasks.push(
         sendEmail({
           to:      silvanaEmail,
-          subject: `✓ Nueva cita — ${nombre} — ${fechaLarga}`,
-          html:    buildConfirmacionEmail(nombre, clientEmail, fechaLarga, horaCita, plataforma, profileUrl),
+          subject: `✓ ${titulo} — ${nombre} — ${fechaLarga}`,
+          html:    buildConfirmacionEmail(titulo, nombre, clientEmail, fechaLarga, horaCita, plataforma, profileUrl),
         }).catch(err => {
           const status = err instanceof Error ? err.message.match(/^Resend error (\d+)/)?.[1] : undefined
           console.error(`[calcom] Resend error — recordId: ${record.id}, status: ${status ?? 'desconocido'}, ts: ${new Date().toISOString()}`)
@@ -236,13 +266,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
   } else {
-    console.warn('[calcom] BOOKING_CREATED sin lead asociado en Supabase')
+    console.warn(`[calcom] ${data.triggerEvent} sin lead asociado en Supabase`)
     if (silvanaEmail) {
       tasks.push(
         sendEmail({
           to:      silvanaEmail,
-          subject: `⚠ Nueva cita (lead no encontrado) — ${nombre} — ${fechaLarga}`,
-          html:    buildConfirmacionEmail(nombre, clientEmail, fechaLarga, horaCita, plataforma, SITE_URL),
+          subject: `⚠ ${titulo} (lead no encontrado) — ${nombre} — ${fechaLarga}`,
+          html:    buildConfirmacionEmail(titulo, nombre, clientEmail, fechaLarga, horaCita, plataforma, null),
         }).catch(err => {
           const status = err instanceof Error ? err.message.match(/^Resend error (\d+)/)?.[1] : undefined
           console.error(`[calcom] Resend error (sin lead) — status: ${status ?? 'desconocido'}, ts: ${new Date().toISOString()}`)

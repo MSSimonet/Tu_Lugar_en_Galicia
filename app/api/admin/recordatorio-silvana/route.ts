@@ -2,41 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthorizedTarea } from '@/lib/admin/auth'
 import { getLeadsConCitaProxima, type LeadRecord } from '@/lib/admin/leadsRepo'
 import { generateScopedToken } from '@/lib/admin/tokens'
-import { sendEmail, escapeHtml } from '@/lib/admin/email'
+import { respuestaHtml, sendEmail } from '@/lib/admin/email'
 import { TIMEZONE } from '@/lib/config/site'
 
-// ── Etiquetas legibles (subconjunto necesario para el mail de recordatorio) ──
-
-const SITUACION: Record<string, string> = {
-  'cuenta-ajena':           'cuenta ajena',
-  'autonomo':               'autónomo/a',
-  'teletrabajo-extranjero': 'teletrabajo (extranjero)',
-  'rentista':               'rentista',
-  'jubilado':               'jubilado/a',
-  'estudiante':             'estudiante',
-  'busca-empleo':           'busca empleo',
-}
-
-const PLAZO: Record<string, string> = {
-  'menos-1-mes': 'menos de 1 mes',
-  '1-3-meses':   '1 a 3 meses',
-  '3-6-meses':   '3 a 6 meses',
-  'mas-6-meses': 'más de 6 meses',
-  'sin-fecha':   'sin fecha definida',
-}
-
-const PRESUPUESTO: Record<string, string> = {
-  'menos-700': 'hasta €700/mes',
-  '700-1000':  '€700–1000/mes',
-  '1000-1400': '€1000–1400/mes',
-  'mas-1400':  '+€1400/mes',
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function str(v: unknown): string {
-  return String(v ?? '—')
-}
 
 function formatHoraEspana(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-ES', {
@@ -61,24 +30,19 @@ function minutosHasta(iso: string): number {
 
 function buildRecordatorio(record: LeadRecord, profileUrl: string): string {
   const f          = record.fields
-  const nombre     = str(f.nombreCompleto)
-  const email      = str(f.email)
-  const ciudad     = str(f.ciudadDestino)
-  const origen     = str(f.paisResidencia)
-  const plazo      = PLAZO[str(f.fechaLlegada)]        ?? str(f.fechaLlegada)
-  const presup     = PRESUPUESTO[str(f.presupuestoMensual)] ?? str(f.presupuestoMensual)
-  const situacion  = SITUACION[str(f.situacionLaboral)] ?? str(f.situacionLaboral)
-  const plataforma = str(f.plataformaVideollamada)
-  const fechaCita  = str(f.fechaCita)
-  const fechaLarga = fechaCita !== '—' ? formatFechaLarga(fechaCita) : '—'
-  const hora       = fechaCita !== '—' ? formatHoraEspana(fechaCita) : '—'
-  const minutos    = fechaCita !== '—' ? minutosHasta(fechaCita) : 0
+  const nombre     = respuestaHtml(f, 'nombreCompleto')
+  const email      = respuestaHtml(f, 'email')
+  const ciudad     = respuestaHtml(f, 'ciudadDestino')
+  const origen     = respuestaHtml(f, 'paisResidencia')
+  const plazo      = respuestaHtml(f, 'fechaLlegada')
+  const presup     = respuestaHtml(f, 'presupuestoMensual')
+  const situacion  = respuestaHtml(f, 'situacionLaboral')
+  const plataforma = respuestaHtml(f, 'plataformaVideollamada')
+  const fechaCita  = String(f.fechaCita)   // getLeadsConCitaProxima() filtra por ella: siempre está
 
-  const esUrl = plataforma.startsWith('http')
-  const plataformaEscapada = escapeHtml(plataforma)
-  const plataformaHtml = esUrl
-    ? `<a href="${plataformaEscapada}" style="color:#1565c0;font-family:Arial,sans-serif;font-size:14px;">${plataformaEscapada}</a>`
-    : `<span style="font-family:Arial,sans-serif;font-size:14px;color:#1E1C19;">${plataformaEscapada}</span>`
+  const plataformaHtml = plataforma.startsWith('http')
+    ? `<a href="${plataforma}" style="color:#1565c0;font-family:Arial,sans-serif;font-size:14px;">${plataforma}</a>`
+    : `<span style="font-family:Arial,sans-serif;font-size:14px;color:#1E1C19;">${plataforma}</span>`
 
   return `
 <div style="background:#ffffff;border:1px solid #e0d8cc;border-radius:8px;padding:20px 24px;margin-bottom:16px;">
@@ -92,7 +56,7 @@ function buildRecordatorio(record: LeadRecord, profileUrl: string): string {
       <td align="right" style="white-space:nowrap;">
         <span style="background:#1565c0;color:#ffffff;padding:4px 12px;border-radius:10px;
                      font-size:11px;font-weight:600;font-family:Arial,sans-serif;">
-          ~${minutos} min
+          ~${minutosHasta(fechaCita)} min
         </span>
       </td>
     </tr>
@@ -104,12 +68,12 @@ function buildRecordatorio(record: LeadRecord, profileUrl: string): string {
       <td style="padding:10px 14px;border-bottom:1px solid #e8e2d8;background:#FAFAF8;" width="50%">
         <span style="font-family:Arial,sans-serif;font-size:10px;color:#888480;
                      text-transform:uppercase;letter-spacing:0.06em;display:block;">Fecha</span>
-        <span style="font-family:Arial,sans-serif;font-size:13px;color:#1E1C19;">${fechaLarga}</span>
+        <span style="font-family:Arial,sans-serif;font-size:13px;color:#1E1C19;">${formatFechaLarga(fechaCita)}</span>
       </td>
       <td style="padding:10px 14px;border-bottom:1px solid #e8e2d8;background:#FAFAF8;">
         <span style="font-family:Arial,sans-serif;font-size:10px;color:#888480;
                      text-transform:uppercase;letter-spacing:0.06em;display:block;">Hora (España)</span>
-        <span style="font-family:Arial,sans-serif;font-size:13px;color:#1E1C19;">${hora}</span>
+        <span style="font-family:Arial,sans-serif;font-size:13px;color:#1E1C19;">${formatHoraEspana(fechaCita)}</span>
       </td>
     </tr>
     <tr>
@@ -169,12 +133,7 @@ function buildRecordatorio(record: LeadRecord, profileUrl: string): string {
 
 // ── Template HTML completo ────────────────────────────────────────────────────
 
-function buildEmail(records: LeadRecord[], siteUrl: string): string {
-  const hora = new Date().toLocaleTimeString('es-ES', {
-    hour: '2-digit', minute: '2-digit',
-    timeZone: TIMEZONE,
-  })
-
+function buildEmail(records: LeadRecord[], titulo: string, siteUrl: string): string {
   const cartas = records.map(r => {
     const token      = generateScopedToken('admin', r.id)
     const profileUrl = `${siteUrl}/admin/lead/${r.id}?token=${encodeURIComponent(token)}`
@@ -200,7 +159,7 @@ function buildEmail(records: LeadRecord[], siteUrl: string): string {
                 Tu Lugar en Galicia &mdash; Admin
               </p>
               <p style="margin:0;font-family:Georgia,serif;font-size:18px;color:#ffffff;font-weight:400;">
-                &#128276; Videollamada${records.length > 1 ? 's' : ''} en ~1 hora &middot; ${hora}
+                &#128276; ${titulo}
               </p>
             </td>
           </tr>
@@ -252,17 +211,15 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: true, enviados: 0 })
   }
 
-  const hora = new Date().toLocaleTimeString('es-ES', {
-    hour: '2-digit', minute: '2-digit',
-    timeZone: TIMEZONE,
-  })
-
-  const html = buildEmail(records, siteUrl)
+  // La hora de cada cita, no la del envío: "a las 16:00" se lee como la hora de la videollamada.
+  const horas = records.map(r => formatHoraEspana(String(r.fields.fechaCita))).join(' y ')
+  const titulo = `${records.length > 1 ? `${records.length} videollamadas` : 'Videollamada'} a las ${horas} (hora de España)`
+  const html = buildEmail(records, titulo, siteUrl)
 
   try {
     await sendEmail({
       to:      silvanaEmail,
-      subject: `Recordatorio: ${records.length} videollamada${records.length > 1 ? 's' : ''} en ~1 hora (${hora} España)`,
+      subject: `Recordatorio: ${titulo}`,
       html,
     })
   } catch (err) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { verifyScopedToken } from '@/lib/admin/tokens'
+import { estadoCodigo } from '@/lib/admin/agenda'
 import { generateAgendaCode } from '@/lib/admin/codes'
 import { getRecord, patchRecord } from '@/lib/admin/leadsRepo'
 import { sendEmail, buildAgendaEmail } from '@/lib/admin/email'
@@ -81,9 +82,7 @@ export async function POST(
     return NextResponse.json({ error: 'El lead no tiene email registrado' }, { status: 422 })
   }
 
-  // Verificar que no tenga ya un código activo
-  const codigoExistente = fields.codigoAgenda as string | undefined
-  if (codigoExistente && codigoExistente !== 'expirado') {
+  if (estadoCodigo(fields) === 'vigente') {
     return NextResponse.json(
       { error: 'Este lead ya tiene un código de agenda activo' },
       { status: 409 },
@@ -115,7 +114,7 @@ export async function POST(
     const status = err instanceof Error ? err.message.match(/^Resend error (\d+)/)?.[1] : undefined
     console.error(`[habilitar-agenda] Resend fallido — recordId: ${recordId}, status: ${status ?? 'desconocido'}, ts: ${new Date().toISOString()}`)
     return NextResponse.json(
-      { ok: true, warning: 'Código generado pero el mail no pudo enviarse. Reenviar manualmente.' },
+      { ok: true, warning: 'El código se generó, pero el correo no salió. Envíale tú este enlace:', codigo },
       { status: 200 },
     )
   }

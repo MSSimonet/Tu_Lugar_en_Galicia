@@ -6,6 +6,7 @@
 
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
 import { fromRow, type LeadData } from '@/lib/leads'
+import type { DatosAgenda } from '@/lib/admin/agenda'
 import { generarResumenHumano } from '@/lib/admin/resumenHumano'
 import {
   asegurarTareasAutomaticas,
@@ -82,6 +83,7 @@ export async function listarLeadsInbox(): Promise<LeadInboxItem[]> {
 
 export type Ficha360 = {
   lead: LeadData & { id: string; createdAt: string }
+  agenda: DatosAgenda
   esNacional: boolean
   notasTareas: NotaTarea[]
   actividad: ActividadEntry[]
@@ -116,6 +118,12 @@ export async function getFicha360(leadId: string): Promise<Ficha360 | null> {
 
   return {
     lead,
+    agenda: {
+      codigoAgenda: rawRow.codigo_agenda,
+      fechaHabilitacion: rawRow.fecha_habilitacion,
+      citaAgendada: rawRow.cita_agendada,
+      fechaCita: rawRow.fecha_cita,
+    },
     esNacional: lead.modalidad === 'ya-en-espana',
     notasTareas,
     actividad,

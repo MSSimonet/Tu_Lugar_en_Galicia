@@ -1,61 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthorized } from '@/lib/admin/auth'
 import { registrarLatido } from '@/lib/admin/latidos'
-import { listRecordsPorCalificacion, patchRecord, type LeadRecord } from '@/lib/admin/leadsRepo'
+import { estadoCodigo } from '@/lib/admin/agenda'
+import {
+  contarNoCalificanEstaSemana,
+  listarCodigosVencidos,
+  listRecordsPorCalificacion,
+  type LeadRecord,
+} from '@/lib/admin/leadsRepo'
+import { avisoClaveAemet } from '@/lib/admin/claveAemet'
 import { generateScopedToken } from '@/lib/admin/tokens'
-import { sendEmail } from '@/lib/admin/email'
+import { respuestaHtml, sendEmail } from '@/lib/admin/email'
 import { TIMEZONE } from '@/lib/config/site'
-
-// ── Constantes ────────────────────────────────────────────────────────────────
-
-const EXPIRACION_MS = 7 * 24 * 60 * 60 * 1000
-
-// ── Agrupación por calificación ───────────────────────────────────────────────
-
-type Grupo = 'potencial' | 'en-desarrollo' | 'otro'
-
-function getGrupo(cal: unknown): Grupo {
-  const c = String(cal ?? '')
-  if (c === 'potencial' || c === 'potencial-alto') return 'potencial'
-  if (c === 'en-desarrollo') return 'en-desarrollo'
-  return 'otro'
-}
-
-// ── Etiquetas legibles ────────────────────────────────────────────────────────
-
-const SITUACION: Record<string, string> = {
-  'cuenta-ajena':           'cuenta ajena',
-  'autonomo':               'autónomo/a',
-  'teletrabajo-extranjero': 'teletrabajo (extranjero)',
-  'rentista':               'rentista',
-  'jubilado':               'jubilado/a',
-  'estudiante':             'estudiante',
-  'busca-empleo':           'busca empleo',
-}
-
-const PLAZO: Record<string, string> = {
-  'menos-1-mes': 'menos de 1 mes',
-  '1-3-meses':   '1 a 3 meses',
-  '3-6-meses':   '3 a 6 meses',
-  'mas-6-meses': 'más de 6 meses',
-  'sin-fecha':   'sin fecha definida',
-}
-
-const PRESUPUESTO: Record<string, string> = {
-  'menos-700': 'hasta €700/mes',
-  '700-1000':  '€700–1000/mes',
-  '1000-1400': '€1000–1400/mes',
-  'mas-1400':  '+€1400/mes',
-}
-
-const DOCS: Record<string, string> = {
-  'espanol':           'pasaporte ES',
-  'ue':                'pasaporte UE',
-  'nie-residente':     'NIE residente',
-  'nie-no-lucrativa':  'NIE no lucrativa',
-  'visado-solicitado': 'visado solicitado',
-  'sin-documentacion': 'sin docs UE',
-}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -69,52 +25,50 @@ function urgColor(dias: number): string {
   return '#388e3c'
 }
 
-function str(v: unknown): string {
-  return String(v ?? '—')
+function buildSummary(fields: Record<string, unknown>): string {
+  const partes = [
+    { nombre: 'Trabajo', campo: 'situacionLaboral' },
+    { nombre: 'Documentación', campo: 'documentacion' },
+    { nombre: 'Presupuesto', campo: 'presupuestoMensual' },
+  ]
+    .filter(({ campo }) => fields[campo])
+    .map(({ nombre, campo }) => `${nombre}: ${respuestaHtml(fields, campo)}`)
+  return partes.join(' · ') || '(sin datos de resumen)'
 }
 
-function buildSummary(fields: Record<string, unknown>): string {
-  const parts: string[] = []
-  if (fields.situacionLaboral) {
-    parts.push(`Trabajo: ${SITUACION[str(fields.situacionLaboral)] ?? str(fields.situacionLaboral)}`)
-  }
-  if (fields.documentacion) {
-    parts.push(`Docs: ${DOCS[str(fields.documentacion)] ?? str(fields.documentacion)}`)
-  }
-  if (fields.presupuestoMensual) {
-    parts.push(`Presupuesto: ${PRESUPUESTO[str(fields.presupuestoMensual)] ?? str(fields.presupuestoMensual)}`)
-  }
-  return parts.join(' · ') || '(sin datos de resumen)'
+/** Lo que toca hacer con la agenda de este lead, o en qué quedó. */
+function buildEstadoAgenda(fields: Record<string, unknown>, profileUrl: string): string {
+  const aviso = (texto: string): string =>
+    `<span style="display:inline-block;padding:8px 16px;background:#e8f5e9;color:#2e7d32;
+                    border-radius:4px;font-size:12px;font-weight:500;font-family:Arial,sans-serif;">
+         &#10003; ${texto}
+       </span>`
+
+  if (fields.citaAgendada === true) return aviso('Cita agendada')
+  if (estadoCodigo(fields) === 'vigente') return aviso(`Agenda habilitada &middot; ${respuestaHtml(fields, 'codigoAgenda')}`)
+  return `<a href="${profileUrl}#habilitar"
+          style="display:inline-block;padding:8px 16px;background:#B8943F;color:#1E1C19;
+                 text-decoration:none;border-radius:4px;font-size:12px;font-weight:600;
+                 letter-spacing:0.04em;font-family:Arial,sans-serif;">
+         Habilitar agenda &rarr;
+       </a>`
 }
 
 // ── Tarjeta de lead (secciones principales) ───────────────────────────────────
 
 function buildCard(record: LeadRecord, siteUrl: string): string {
   const f       = record.fields
-  const nombre  = str(f.nombreCompleto)
-  const email   = str(f.email)
-  const ciudad  = str(f.ciudadDestino)
-  const origen  = str(f.paisResidencia)
-  const plazo   = PLAZO[str(f.fechaLlegada)] ?? str(f.fechaLlegada)
-  const codigo  = typeof f.codigoAgenda === 'string' ? f.codigoAgenda : undefined
+  const nombre  = respuestaHtml(f, 'nombreCompleto')
+  const email   = respuestaHtml(f, 'email')
+  const ciudad  = respuestaHtml(f, 'ciudadDestino')
+  const origen  = respuestaHtml(f, 'paisResidencia')
+  const plazo   = respuestaHtml(f, 'fechaLlegada')
   const dias    = diasDesde(record.createdTime)
   const uc      = urgColor(dias)
   const summary = buildSummary(f)
   const token   = generateScopedToken('admin', record.id)
   const profileUrl = `${siteUrl}/admin/lead/${record.id}?token=${encodeURIComponent(token)}`
   const pdfUrl  = `${siteUrl}/api/plan/${record.id}/pdf?token=${encodeURIComponent(token)}`
-
-  const habilitarBtn = codigo && codigo !== 'expirado'
-    ? `<span style="display:inline-block;padding:8px 16px;background:#e8f5e9;color:#2e7d32;
-                    border-radius:4px;font-size:12px;font-weight:500;font-family:Arial,sans-serif;">
-         &#10003; Agenda habilitada &middot; ${codigo}
-       </span>`
-    : `<a href="${profileUrl}#habilitar"
-          style="display:inline-block;padding:8px 16px;background:#B8943F;color:#1E1C19;
-                 text-decoration:none;border-radius:4px;font-size:12px;font-weight:600;
-                 letter-spacing:0.04em;font-family:Arial,sans-serif;">
-         Habilitar agenda &rarr;
-       </a>`
 
   return `
 <div style="background:#ffffff;border:1px solid #e0d8cc;border-radius:8px;padding:20px;margin-bottom:14px;">
@@ -157,18 +111,18 @@ function buildCard(record: LeadRecord, siteUrl: string): string {
           Ver PDF &rarr;
         </a>
       </td>
-      <td>${habilitarBtn}</td>
+      <td>${buildEstadoAgenda(f, profileUrl)}</td>
     </tr>
   </table>
 </div>`
 }
 
-// ── Tarjeta de seguimiento (código expirado) ──────────────────────────────────
+// ── Tarjeta de seguimiento (código vencido) ───────────────────────────────────
 
 function buildSeguimientoCard(record: LeadRecord, siteUrl: string): string {
   const f          = record.fields
-  const nombre     = str(f.nombreCompleto)
-  const email      = str(f.email)
+  const nombre     = respuestaHtml(f, 'nombreCompleto')
+  const email      = respuestaHtml(f, 'email')
   const token      = generateScopedToken('admin', record.id)
   const profileUrl = `${siteUrl}/admin/lead/${record.id}?token=${encodeURIComponent(token)}`
   const pdfUrl     = `${siteUrl}/api/plan/${record.id}/pdf?token=${encodeURIComponent(token)}`
@@ -185,7 +139,7 @@ function buildSeguimientoCard(record: LeadRecord, siteUrl: string): string {
       </td>
       <td align="right" style="white-space:nowrap;">
         <span style="font-size:11px;color:#e65100;font-family:Arial,sans-serif;font-weight:500;">
-          Código expirado (${diasExp} d&iacute;as sin agendar)
+          C&oacute;digo vencido (${diasExp} d&iacute;as sin agendar)
         </span>
       </td>
     </tr>
@@ -242,6 +196,7 @@ function buildEmail(
   seguimiento:  LeadRecord[],
   noCalifica:   number,
   siteUrl:      string,
+  aviso:        string | null,
 ): string {
   const fechaLarga = new Date().toLocaleDateString('es-ES', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -272,7 +227,14 @@ function buildEmail(
   const noCalificaHtml = noCalifica > 0
     ? `<p style="font-family:Arial,sans-serif;font-size:13px;color:#888480;
                  margin-top:20px;border-top:1px solid #e0d8cc;padding-top:16px;">
-         ${noCalifica} persona${noCalifica !== 1 ? 's' : ''} consultaron y no califican de momento.
+         ${noCalifica === 1 ? '1 persona consultó esta semana y no califica' : `${noCalifica} personas consultaron esta semana y no califican`} de momento.
+       </p>`
+    : ''
+
+  const avisoHtml = aviso
+    ? `<p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#1E1C19;
+                 background:#fff3e0;border-left:3px solid #e65100;margin:0 0 20px;padding:12px 16px;">
+         ${aviso}
        </p>`
     : ''
 
@@ -305,6 +267,8 @@ function buildEmail(
           <!-- Body -->
           <tr>
             <td style="background:#FFFCF7;padding:24px 28px 28px;border-radius:0 0 8px 8px;">
+
+              ${avisoHtml}
 
               ${potencialHtml}
 
@@ -350,62 +314,29 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tu-lugar-en-galicia.vercel.app'
 
   let records: LeadRecord[]
+  let seguimiento: LeadRecord[]
+  let noCalifica: number
   try {
-    records = await listRecordsPorCalificacion(['potencial', 'potencial-alto', 'en-desarrollo'])
+    ;[records, seguimiento, noCalifica] = await Promise.all([
+      listRecordsPorCalificacion(['potencial', 'potencial-alto', 'en-desarrollo']),
+      listarCodigosVencidos(),
+      contarNoCalificanEstaSemana(),
+    ])
   } catch (err) {
     console.error('[resumen-diario] Supabase error:', err instanceof Error ? err.name : 'unknown')
     return NextResponse.json({ error: 'Error consultando la base de datos' }, { status: 500 })
   }
 
-  // ── 1. Expirar códigos vencidos (>7 días) antes de construir el mail ─────────
-  const ahora       = Date.now()
-  const seguimiento: LeadRecord[] = []
+  const potencial    = records.filter(r => r.fields.calificacion !== 'en-desarrollo')
+  const enDesarrollo = records.filter(r => r.fields.calificacion === 'en-desarrollo')
 
-  const toExpire = records.filter(r => {
-    const codigo = r.fields.codigoAgenda
-    if (typeof codigo !== 'string' || !codigo || codigo === 'expirado') return false
-    const fechaHab = r.fields.fechaHabilitacion
-    if (typeof fechaHab !== 'string' || !fechaHab) return false
-    const ms = new Date(fechaHab).getTime()
-    return !isNaN(ms) && ahora - ms > EXPIRACION_MS
-  })
-
-  await Promise.allSettled(
-    toExpire.map(async r => {
-      try {
-        await patchRecord(r.id, { codigoAgenda: 'expirado' })
-        r.fields.codigoAgenda = 'expirado' // actualizar en memoria
-        seguimiento.push(r)
-      } catch (err) {
-        console.error(`[resumen-diario] Error expirando ${r.id}:`, err instanceof Error ? err.name : 'unknown')
-      }
-    })
-  )
-
-  // ── 2. Agrupar por calificación ───────────────────────────────────────────────
-  const potencial:    LeadRecord[] = []
-  const enDesarrollo: LeadRecord[] = []
-  let noCalifica = 0
-
-  for (const record of records) {
-    const grupo = getGrupo(record.fields.calificacion)
-    if      (grupo === 'potencial')     potencial.push(record)
-    else if (grupo === 'en-desarrollo') enDesarrollo.push(record)
-    else                                noCalifica++
-  }
-
-  const sortByAge = (a: LeadRecord, b: LeadRecord) =>
-    new Date(a.createdTime).getTime() - new Date(b.createdTime).getTime()
-  potencial.sort(sortByAge)
-  enDesarrollo.sort(sortByAge)
-
-  // ── 3. Construir y enviar mail ────────────────────────────────────────────────
   const fechaCorta = new Date().toLocaleDateString('es-ES', {
     day: 'numeric', month: 'long', year: 'numeric',
     timeZone: TIMEZONE,
   })
 
-  const html = buildEmail(potencial, enDesarrollo, seguimiento, noCalifica, siteUrl)
+  const aviso = avisoClaveAemet(process.env.AEMET_API_KEY)
+  const html = buildEmail(potencial, enDesarrollo, seguimiento, noCalifica, siteUrl, aviso)
 
   try {
     await sendEmail({
@@ -426,6 +357,5 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     console.error('[resumen-diario] no se pudo registrar el latido:', err instanceof Error ? err.name : 'unknown')
   }
 
-  const total = potencial.length + enDesarrollo.length
-  return NextResponse.json({ ok: true, enviados: total, expirados: seguimiento.length })
+  return NextResponse.json({ ok: true, enviados: records.length, vencidos: seguimiento.length })
 }
