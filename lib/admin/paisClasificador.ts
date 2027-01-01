@@ -5,6 +5,8 @@
  * lib/admin/notasTareasRepo.ts (ej. "revisar tasa consular" para extracomunitarios).
  */
 
+import { sinAcentos } from '@/lib/utils/texto'
+
 export type SegmentoOrigen = 'Nacional' | 'Comunitario' | 'Extracomunitario' | 'Sin clasificar'
 
 /**
@@ -49,11 +51,7 @@ const PAISES_UE_NORMALIZADOS = new Set([
 
 /** Quita acentos/diacríticos y pasa a minúsculas, para comparar texto libre sin falsos negativos. */
 function normalizar(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
+  return sinAcentos(texto).toLowerCase().trim()
 }
 
 /**

@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
+import { AVISO_TOPE_DE_CORREO, dentroDelTope } from '@/lib/seguridad/topes'
 import { getRealIp } from '@/lib/utils/ip'
+import { esEmailValido, MAX_MENSAJE } from '@/lib/validation'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
 import { sendEmail } from '@/lib/admin/email'
 import { buildComunidadConfirmarMensajeEmail } from '@/lib/comunidad/email'
 import { crearMensajePendiente } from '@/lib/comunidad/mensajes'
-import type { ComunidadPerfil } from '@/lib/comunidad/types'
+import { MAX_NOMBRE, type ComunidadPerfil } from '@/lib/comunidad/types'
 import { isValidUuid } from '@/lib/utils/validation'
 
 const ratelimit =
@@ -19,27 +22,9 @@ const ratelimit =
       })
     : null
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
-// Límites de longitud — sin esto, un cliente que no sea el formulario real puede mandar un
-// "nombre" o "mensaje" arbitrariamente largo que termina interpolado en el HTML del mail
-// enviado vía Resend (lib/comunidad/email.ts).
-const MAX_NOMBRE = 80
-const MAX_MENSAJE = 2000
-
 export async function POST(req: NextRequest) {
   // 0. Verificación de origen — mismo patrón fail-closed que el resto de endpoints públicos.
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -74,14 +59,14 @@ export async function POST(req: NextRequest) {
   if (typeof destinatarioId !== 'string' || !isValidUuid(destinatarioId)) {
     return NextResponse.json({ error: 'Destinatario inválido.' }, { status: 400 })
   }
-  if (typeof remitenteEmail !== 'string' || !isValidEmail(remitenteEmail.trim())) {
+  if (typeof remitenteEmail !== 'string' || !esEmailValido(remitenteEmail.trim())) {
     return NextResponse.json({ error: 'Tu email no es válido.' }, { status: 400 })
   }
   if (typeof remitenteNombre !== 'string' || remitenteNombre.trim().length < 2 || remitenteNombre.trim().length > MAX_NOMBRE) {
     return NextResponse.json({ error: 'Tu nombre es obligatorio.' }, { status: 400 })
   }
   if (typeof mensaje !== 'string' || mensaje.trim().length < 5 || mensaje.trim().length > MAX_MENSAJE) {
-    return NextResponse.json({ error: 'El mensaje es obligatorio.' }, { status: 400 })
+    return NextResponse.json({ error: `Escribe tu mensaje, de 5 a ${MAX_MENSAJE} caracteres.` }, { status: 400 })
   }
 
   const remitenteEmailLimpio = remitenteEmail.trim().toLowerCase()
@@ -109,6 +94,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Ese perfil ya no está disponible.' }, { status: 404 })
   }
 
+  if (!(await dentroDelTope('correo-mensaje', remitenteEmailLimpio))) {
+    return NextResponse.json({ error: AVISO_TOPE_DE_CORREO }, { status: 429 })
+  }
+
   // 4. El mensaje NO se entrega todavía.
   //
   //    Antes, acá se mandaba el correo al destinatario con `replyTo: remitenteEmail`, un dato
@@ -126,8 +115,10 @@ export async function POST(req: NextRequest) {
     mensaje: mensajeLimpio,
   })
   if (!pendiente) {
-    console.error('[comunidad/mensaje] no se pudo crear el pendiente — faltan variables de Upstash')
-    return NextResponse.json({ error: 'Servicio no disponible' }, { status: 503 })
+    return NextResponse.json(
+      { error: 'No pudimos guardar tu mensaje ahora mismo. Inténtalo de nuevo en unos minutos.' },
+      { status: 503 },
+    )
   }
 
   // 5. Mail al remitente. Si falla, no se entregó nada y el sobre expira solo en 1 h.

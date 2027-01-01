@@ -11,6 +11,8 @@ interface Props {
 export function HabilitarAgendaButton({ recordId, token, codigoExistente }: Props) {
   const [estado, setEstado] = useState<'idle' | 'loading' | 'done' | 'warning' | 'error'>('idle')
   const [msg, setMsg]       = useState('')
+  /** Solo cuando el correo no salió: hay que mandárselo a mano. */
+  const [enlaceManual, setEnlaceManual] = useState('')
 
   if (codigoExistente) {
     return (
@@ -38,12 +40,13 @@ export function HabilitarAgendaButton({ recordId, token, codigoExistente }: Prop
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       })
-      const data = (await res.json()) as { ok?: boolean; warning?: string; error?: string }
+      const data = (await res.json()) as { ok?: boolean; warning?: string; codigo?: string; error?: string }
       if (!res.ok) {
         setMsg(data.error ?? 'Error desconocido')
         setEstado('error')
       } else if (data.warning) {
         setMsg(data.warning)
+        if (data.codigo) setEnlaceManual(`${window.location.origin}/agenda?code=${data.codigo}`)
         setEstado('warning')
       } else {
         setMsg('Mail enviado al cliente.')
@@ -92,7 +95,7 @@ export function HabilitarAgendaButton({ recordId, token, codigoExistente }: Prop
       <button onClick={handleClick} disabled={disabled} style={btnStyle}>
         {estado === 'loading' ? 'Habilitando...' :
          estado === 'done'    ? '✓ Habilitado' :
-         estado === 'warning' ? '✓ Código enviado' :
+         estado === 'warning' ? 'Correo no enviado' :
          estado === 'error'   ? 'Reintentar' :
                                 'Habilitar agenda →'}
       </button>
@@ -102,6 +105,11 @@ export function HabilitarAgendaButton({ recordId, token, codigoExistente }: Prop
           color: estado === 'error' ? 'var(--color-estado-error)' : estado === 'warning' ? 'var(--color-laton-text)' : 'var(--color-estado-ok)',
         }}>
           {msg}
+          {enlaceManual && (
+            <strong style={{ display: 'block', marginTop: '4px', userSelect: 'all', overflowWrap: 'anywhere' }}>
+              {enlaceManual}
+            </strong>
+          )}
         </p>
       )}
     </div>

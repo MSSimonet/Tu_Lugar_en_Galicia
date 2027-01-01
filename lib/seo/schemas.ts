@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/lib/config/site'
+import { FACEBOOK_URL, INSTAGRAM_URL, SITE_URL } from '@/lib/config/site'
 
 export function localBusinessSchema(): object {
   return {
@@ -31,10 +31,7 @@ export function localBusinessSchema(): object {
       name: 'Silvana Lorenzo',
       jobTitle: 'Fundadora y personal shopper inmobiliaria',
     },
-    sameAs: [
-      'https://www.instagram.com/tulugarengalicia',
-      'https://www.facebook.com/tulugarengalicia',
-    ],
+    sameAs: [INSTAGRAM_URL, FACEBOOK_URL],
   }
 }
 

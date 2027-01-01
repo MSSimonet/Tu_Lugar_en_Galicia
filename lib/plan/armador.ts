@@ -105,7 +105,7 @@ const FRASES_PUENTE: Record<number, string> = {
   24: 'Para empezar a cotizar en España y activar tus derechos, necesitas tu número de Seguridad Social:',
   25: 'Con tu contrato por cuenta ajena, tu alta la gestiona la empresa por esta vía:',
   26: 'Como serás autónomo, este es el paso que pone tu actividad en regla:',
-  27: 'Para que tú y los tuyos tengáis médico y atención en Galicia desde el primer día:',
+  27: 'Para que tú y los tuyos tengan médico y atención en Galicia desde el primer día:',
   28: 'Y para que tu familia tenga también su propia tarjeta sanitaria:',
   31: 'Si planeas viajar por Europa, esta tarjeta te mantiene cubierto en esos trayectos:',
   32: 'Tus raíces gallegas te dan derecho a una tarjeta sanitaria especial:',
@@ -119,9 +119,9 @@ const FRASES_PUENTE: Record<number, string> = {
   41: 'Y si tu profesión no está regulada, la declaración de equivalencia es más ágil y suficiente:',
   42: 'Al ser tu título de la UE, el reconocimiento es todavía más directo:',
   43: 'Como traes tu licencia de conducir, el primer paso es un sencillo examen médico:',
-  44: 'Y como tu país tiene convenio con España, podrás canjearla sin volver a examinarte:',
-  45: 'Como tu país no tiene convenio (o prefieres sacarlo aquí), este es el camino por la DGT:',
-  46: 'Como eres español pero aún sin DNI, tu primer documento a conseguir desde {{PAIS_ORIGEN}} es tu partida de nacimiento:',
+  44: 'Si tu país tiene convenio con España, podrás canjearla sin volver a examinarte:',
+  45: 'Si no lo tiene (o prefieres sacarlo aquí), este es el camino por la DGT:',
+  46: 'El primer paso hacia tu DNI español es tu partida de nacimiento, que se pide en el país donde naciste:',
   47: 'Y ya en Galicia, tras empadronarte, podrás estrenar por fin tu primer DNI:',
   48: 'Como vienes a formarte, esta es la vía que te permite estudiar y residir con tranquilidad:',
   49: 'Como viajas con tu mascota, conviene empezar pronto: su preparación es de las cosas que más se demoran. El primer paso es identificarla:',
@@ -144,6 +144,7 @@ function t(numero: number, fase: Fase): BloqueTramite {
   }
 }
 
+/** El texto va tal cual al PDF que lee el cliente: sin los [números] del catálogo ni Markdown. */
 function n(texto: string, fase: Fase): NotaEspecial {
   return { tipo: 'nota', texto, fase }
 }
@@ -206,7 +207,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
       // Nota condicional PPP [55]: Gina no pregunta la raza → siempre se incluye como aviso
       items.push(n(
         'Si tu perro pertenece a una raza considerada potencialmente peligrosa (PPP), ' +
-        'necesitarás además tramitar la Licencia PPP [55] ya en España. ' +
+        'necesitarás además tramitar una licencia especial ya en España. ' +
         'Verifica si aplica a tu caso según la raza de tu perro.',
         'fase-a-antes-viajar',
       ))
@@ -223,8 +224,8 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
       items.push(t(48, 'fase-a-antes-viajar'))
     }
 
-    // [46] Partida de nacimiento para primer DNI: solo espanol viniendo de fuera
-    if (doc === 'espanol') {
+    // [46] Partida de nacimiento para primer DNI
+    if (doc === 'espanol' || doc === 'nacionalidad-en-tramite') {
       items.push(t(46, 'fase-a-antes-viajar'))
     }
   } else {
@@ -232,7 +233,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
     if (r.mascotas === 'si') {
       items.push(n(
         'Si tu perro pertenece a una raza considerada potencialmente peligrosa (PPP), ' +
-        'necesitarás tramitar la Licencia PPP [55] en España. ' +
+        'necesitarás tramitar una licencia especial en España. ' +
         'Verifica si aplica a tu caso según la raza de tu perro.',
         'fase-a-antes-viajar',
       ))
@@ -246,7 +247,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
   // Alerta de urgencia: plazo menor a 1 mes
   if (r.fechaLlegada === 'menos-1-mes') {
     items.push(n(
-      '⚠️ PLAZO URGENTE — Tienes menos de 1 mes para tu llegada. ' +
+      'PLAZO URGENTE — Tienes menos de 1 mes para tu llegada. ' +
       'Te recomendamos gestionar alojamiento temporal para las primeras semanas ' +
       '(hotel, apartamento o familiar) mientras se resuelve el contrato de alquiler definitivo. ' +
       'Prioriza los trámites de las primeras fases: cada día cuenta.',
@@ -257,7 +258,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
   // Nota obligatoria TURISTA: caso que requiere conversación con Silvana
   if (doc === 'turista') {
     items.push(n(
-      '⚠️ ATENCIÓN — Este caso requiere conversación directa con nuestro equipo. ' +
+      'ATENCIÓN — Este caso requiere conversación directa con nuestro equipo. ' +
       'Como entrarás como turista, las vías de regularización son limitadas y dependen de tu situación concreta ' +
       '(visado de nómada digital, arraigo, Ley Beckham, etc.). ' +
       'No es posible generar un plan automático completo; el equipo lo estudiará contigo en la videollamada.',
@@ -265,15 +266,22 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
     ))
   }
 
-  // Nota explicativa NACIONALIDAD EN TRÁMITE: dos escenarios según fase de la tramitación
-  if (doc === 'nacionalidad-en-tramite') {
+  // Nota explicativa NACIONALIDAD EN TRÁMITE. Quien viene de fuera (nietos de españoles, por
+  // ejemplo) no tiene residencia que mantener ni TIE que renovar: su plan es el del primer DNI.
+  if (doc === 'nacionalidad-en-tramite' && fuera) {
     items.push(n(
-      'Tu situación tiene dos momentos distintos que el plan cubre:\n\n' +
-      '**Mientras se resuelve la tramitación de la nacionalidad:** ya residís legalmente, ' +
-      'así que mantenés tu residencia actual. Si tu TIE o autorización está próxima a vencer, ' +
-      'incluí la Renovación [12] a tiempo.\n\n' +
-      '**Al obtener la nacionalidad española:** tramitás el Certificado de Concordancia [16] ' +
-      '(enlaza tu historial de NIE con el nuevo DNI sin cabos sueltos) y luego el primer DNI [46]/[47].',
+      'Cuando tengas la nacionalidad española, tu primer documento aquí será el DNI, y por eso tu plan ' +
+      'incluye los pasos para conseguirlo. Si quieres llegar a Galicia antes de que se resuelva, la vía ' +
+      'depende de tu caso: la veremos contigo en la videollamada.',
+      'fase-b-llegada-residencia',
+    ))
+  } else if (doc === 'nacionalidad-en-tramite') {
+    items.push(n(
+      'Tu camino tiene dos momentos.\n\n' +
+      'Mientras se resuelve tu nacionalidad, ya resides legalmente y mantienes tu residencia actual. ' +
+      'Si tu TIE o tu autorización está próxima a vencer, renuévala a tiempo.\n\n' +
+      'Cuando obtengas la nacionalidad española, tramita el Certificado de Concordancia, que enlaza tu ' +
+      'historial de NIE con el nuevo DNI, y después tu primer DNI.',
       'fase-b-llegada-residencia',
     ))
     // Incluir renovacion, concordancia y primer DNI como trámites del plan
@@ -303,7 +311,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
   if (doc === 'ue-otro' && r.adultos && r.adultos !== '1') {
     items.push(n(
       'Si alguno de los adultos de tu grupo familiar no tiene pasaporte de la UE, EEE o Suiza, ' +
-      'necesitará tramitar la Tarjeta de Residencia de Familiar de Ciudadano de la UE [9]. ' +
+      'necesitará tramitar la Tarjeta de Residencia de Familiar de Ciudadano de la UE. ' +
       'Este trámite se realiza en España una vez instalado el núcleo familiar y les permite ' +
       'residir, estudiar y trabajar con las mismas condiciones que un ciudadano comunitario. ' +
       'El equipo puede orientarte en la videollamada.',
@@ -333,10 +341,10 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
     items.push(t(17, 'fase-b-llegada-residencia'))
   }
 
-  // [47] Primer DNI: espanol viniendo de fuera, tras empadronamiento
+  // [47] Primer DNI, tras empadronamiento
   // Si ya está en España (en_espana + espanol): se asume que ya tiene algún DNI o ID vigente;
   // confirmar en videollamada si aplican [46]/[47].
-  if (doc === 'espanol' && fuera) {
+  if ((doc === 'espanol' || doc === 'nacionalidad-en-tramite') && fuera) {
     items.push(t(47, 'fase-b-llegada-residencia'))
   }
 
@@ -371,12 +379,12 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
       'El armador no puede determinar automáticamente los trámites; se incluye nota orientativa.',
     )
     items.push(n(
-      '⚠️ Tu situación laboral (teletrabajo para empresa extranjera) requiere análisis específico. ' +
+      'Tu situación laboral (teletrabajo para empresa extranjera) requiere análisis específico. ' +
       'Las obligaciones de Seguridad Social dependen del convenio bilateral entre España y tu país, ' +
       'y del tipo de contrato que tengas. Si hay convenio (Argentina, Colombia…), puedes mantener ' +
-      'tu cotización en origen hasta 1–2 años. Si cotizas aquí como autónomo, aplican los pasos ' +
-      '[23]+[24]+[26]. Con visado de nómada digital, puede existir un régimen fiscal especial ' +
-      '(Ley Beckham). El equipo te orientará en la videollamada.',
+      'tu cotización en origen hasta 1–2 años. Si cotizas aquí como autónomo, los pasos son el alta en ' +
+      'Hacienda, tu número de la Seguridad Social y el alta de autónomos (RETA). Con visado de nómada ' +
+      'digital, puede existir un régimen fiscal especial (Ley Beckham). El equipo te orientará en la videollamada.',
       'fase-d-trabajo-ss',
     ))
   }
@@ -399,7 +407,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
   if (doc === 'ue-otro') {
     items.push(n(
       'Si mantienes derechos sanitarios en tu país de origen de la UE, puedes solicitar ' +
-      'la Tarjeta Sanitaria Europea [31], que cubre atención durante viajes temporales ' +
+      'la Tarjeta Sanitaria Europea, que cubre atención durante viajes temporales ' +
       'por Europa.',
       'fase-e-salud',
     ))
@@ -409,7 +417,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
   // Gina no captura este dato → se incluye siempre como aviso informativo
   items.push(n(
     'Si eres de origen gallego o descendiente de gallegos, puedes solicitar la ' +
-    'Tarxeta Galicia Saúde Exterior [32], que da acceso a atención sanitaria en Galicia ' +
+    'Tarxeta Galicia Saúde Exterior, que da acceso a atención sanitaria en Galicia ' +
     'incluso sin alta en la Seguridad Social española.',
     'fase-e-salud',
   ))
@@ -463,16 +471,16 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
     // Gina no captura el país específico de la licencia → se incluyen ambas opciones con nota.
     items.push(n(
       'El siguiente paso depende de si tu país tiene convenio de canje con España: ' +
-      'si lo tiene → [44] Canje de licencia (sin examen); si no → [45] Exámenes DGT (permiso nuevo). ' +
-      'El equipo verificará cuál aplica según tu país.',
+      'si lo tiene, podrás canjear tu licencia sin examinarte; si no, tendrás que sacar el permiso ' +
+      'español con los exámenes de la DGT. El equipo verificará cuál aplica según tu país.',
       'fase-f-familia-estudios-conduccion',
     ))
     items.push(t(44, 'fase-f-familia-estudios-conduccion'))
     items.push(t(45, 'fase-f-familia-estudios-conduccion'))
   } else if (lic === 'no-tiene') {
     items.push(n(
-      'Si en algún momento decides obtener el permiso de conducir en España, el trámite ' +
-      'es [45] (Exámenes DGT). Es opcional.',
+      'Si en algún momento decides obtener el permiso de conducir en España, el camino son los ' +
+      'exámenes de la DGT. Es opcional.',
       'fase-f-familia-estudios-conduccion',
     ))
   }
@@ -482,7 +490,7 @@ export function armarPlan(r: RespuestasLead): PlanArmado {
     items.push(n(
       'Uno o más miembros de tu hogar tiene necesidades especiales o discapacidad. ' +
       'En Galicia, el reconocimiento oficial del grado de discapacidad se solicita ante la ' +
-      'Consellería de Política Social da Xunta de Galicia. Este reconocimiento abre el acceso a ' +
+      'Consellería de Política Social e Igualdade de la Xunta de Galicia. Este reconocimiento abre el acceso a ' +
       'ayudas, prestaciones y recursos específicos. Te recomendamos iniciarlo en cuanto estés ' +
       'empadronado. El equipo puede orientarte en la videollamada.',
       'fase-f-familia-estudios-conduccion',

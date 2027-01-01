@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
+import { AVISO_TOPE_DE_CORREO, dentroDelTope } from '@/lib/seguridad/topes'
 import { getRealIp } from '@/lib/utils/ip'
+import { esEmailValido } from '@/lib/validation'
+import { archivoDeFoto } from '@/lib/comunidad/fotos'
 import { geocodificarInterseccion } from '@/lib/comunidad/nominatim'
 import { crearPendiente } from '@/lib/comunidad/pendientes'
 import { sendEmail } from '@/lib/admin/email'
 import { buildComunidadConfirmacionEmail } from '@/lib/comunidad/email'
-import type { Actividad, ComunidadRegistroInput } from '@/lib/comunidad/types'
+import {
+  MAX_CALLE, MAX_CONTACTO, MAX_NOMBRE, type Actividad, type ComunidadRegistroInput,
+} from '@/lib/comunidad/types'
 
 const ACTIVIDADES_VALIDAS: Actividad[] = ['cafe_cerveza_mate', 'caminata', 'apoyo_emocional']
 
@@ -15,43 +21,8 @@ const ACTIVIDADES_VALIDAS: Actividad[] = ['cafe_cerveza_mate', 'caminata', 'apoy
 // la UI, así que se revalida server-side (defensa en profundidad).
 const CIUDADES_VALIDAS = ['Vigo', 'A Coruña', 'Santiago de Compostela', 'Pontevedra', 'Lugo']
 
-// Límites de longitud — sin esto, un cliente que no sea el formulario real puede mandar
-// strings arbitrariamente largos que se guardan tal cual en Supabase y se
-// interpolan en el HTML del mail de mensaje privado.
-const MAX_NOMBRE = 80
-const MAX_CALLE = 120
-const MAX_CONTACTO = 30
-const MAX_FOTO_URL = 500
-
 function isValidContacto(value: string): boolean {
   return value.length <= MAX_CONTACTO && /^[\d\s()+.\-]+$/.test(value)
-}
-
-/**
- * Desde B2 la foto no es una URL que la persona pegue: es un archivo que sube a
- * /api/comunidad/foto, que la sanea y devuelve su URL en nuestro propio Storage. Así que acá
- * ya no vale cualquier https, solo una URL de ese bucket.
- *
- * No es un detalle de limpieza. Aceptando un host arbitrario, el campo "foto" es un
- * redireccionador: quien lo controla ve la IP y el user-agent de todo el que abra el mapa, y
- * puede cambiar la imagen por otra cosa después de que Silvana la aprobó. Atarla a nuestro
- * bucket cierra las dos cosas de una vez.
- */
-function isValidFotoUrl(value: string): boolean {
-  if (value.length > MAX_FOTO_URL) return false
-  const base = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (!base) return false
-  try {
-    const url = new URL(value)
-    const host = new URL(base).host
-    return (
-      url.protocol === 'https:' &&
-      url.host === host &&
-      url.pathname.startsWith('/storage/v1/object/public/comunidad-fotos/')
-    )
-  } catch {
-    return false
-  }
 }
 
 const ratelimit =
@@ -64,21 +35,9 @@ const ratelimit =
       })
     : null
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
 export async function POST(req: NextRequest) {
   // 0. Verificación de origen — mismo patrón fail-closed que /api/contacto y /api/lead.
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -110,7 +69,7 @@ export async function POST(req: NextRequest) {
 
   const input = body as Partial<ComunidadRegistroInput>
 
-  if (!input.email || typeof input.email !== 'string' || !isValidEmail(input.email.trim())) {
+  if (!input.email || typeof input.email !== 'string' || !esEmailValido(input.email.trim())) {
     return NextResponse.json({ error: 'El email no es válido.' }, { status: 400 })
   }
   if (!input.nombre || typeof input.nombre !== 'string' || input.nombre.trim().length < 2 || input.nombre.trim().length > MAX_NOMBRE) {
@@ -133,7 +92,7 @@ export async function POST(req: NextRequest) {
   if (!input.ciudad || typeof input.ciudad !== 'string' || !CIUDADES_VALIDAS.includes(input.ciudad.trim())) {
     return NextResponse.json({ error: 'La ciudad es obligatoria.' }, { status: 400 })
   }
-  if (!Array.isArray(input.disponibilidad) || !input.disponibilidad.every(a => ACTIVIDADES_VALIDAS.includes(a as Actividad))) {
+  if (!Array.isArray(input.disponibilidad) || input.disponibilidad.length > ACTIVIDADES_VALIDAS.length || !input.disponibilidad.every(a => ACTIVIDADES_VALIDAS.includes(a as Actividad))) {
     return NextResponse.json({ error: 'Actividades inválidas.' }, { status: 400 })
   }
   if (input.rgpd !== true) {
@@ -142,7 +101,7 @@ export async function POST(req: NextRequest) {
   if (typeof input.contacto === 'string' && input.contacto.trim() && !isValidContacto(input.contacto.trim())) {
     return NextResponse.json({ error: 'El teléfono/WhatsApp no es válido.' }, { status: 400 })
   }
-  if (typeof input.fotoUrl === 'string' && input.fotoUrl.trim() && !isValidFotoUrl(input.fotoUrl.trim())) {
+  if (typeof input.fotoUrl === 'string' && input.fotoUrl.trim() && !archivoDeFoto(input.fotoUrl.trim())) {
     return NextResponse.json({ error: 'La foto no es válida. Vuelve a subirla.' }, { status: 400 })
   }
   if (input.mostrarContacto !== undefined && typeof input.mostrarContacto !== 'boolean') {
@@ -178,6 +137,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Después de geocodificar y no antes: corregir una calle mal escrita no gasta el tope.
+  if (!(await dentroDelTope('correo-registro', email))) {
+    return NextResponse.json({ error: AVISO_TOPE_DE_CORREO }, { status: 429 })
+  }
+
   // 4. Guardar el alta a la espera de que su dueño confirme el email.
   //
   //    ESTE ENDPOINT YA NO ESCRIBE EN `comunidad`. Antes llamaba directo a
@@ -196,8 +160,10 @@ export async function POST(req: NextRequest) {
     mostrarContacto,
   })
   if (!pendiente) {
-    console.error('[comunidad/registro] no se pudo crear el pendiente — faltan variables de Upstash')
-    return NextResponse.json({ error: 'Servicio no disponible' }, { status: 503 })
+    return NextResponse.json(
+      { error: 'No pudimos registrarte ahora mismo. Inténtalo de nuevo en unos minutos.' },
+      { status: 503 },
+    )
   }
 
   // 5. Mandar el mail con el link firmado. Si esto falla, el alta no se completa: el

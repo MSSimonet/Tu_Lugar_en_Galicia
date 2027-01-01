@@ -4,10 +4,13 @@ import { getFicha360 } from '@/lib/admin/inboxRepo'
 import { listarDefinicionesCamposCustom } from '@/lib/admin/camposCustomRepo'
 import { isValidUuid } from '@/lib/utils/validation'
 import { requireAdminSession } from '@/lib/admin/requireAdminSession'
+import { generateScopedToken } from '@/lib/admin/tokens'
+import { textoDeRespuesta } from '@/lib/gina/etiquetas'
 import {
   Badge, Card, FieldRow, ErrorPage,
-  getCalificacionStyle, formatValue, formatFecha,
+  getCalificacionStyle, formatFecha,
 } from '@/components/admin/ui/AdminPrimitives'
+import { AccionesLead } from '@/components/admin/AccionesLead'
 import { getSeccionesVisibles, LABELS } from '@/components/admin/ficha/camposFicha'
 import { TranscripcionChat } from '@/components/admin/ficha/TranscripcionChat'
 import { Timeline } from '@/components/admin/ficha/Timeline'
@@ -38,7 +41,7 @@ export default async function FichaLeadPage({ params }: PageProps) {
     notFound()
   }
 
-  const { lead, esNacional, notasTareas, actividad, transcripcion } = ficha
+  const { lead, agenda, esNacional, notasTareas, actividad, transcripcion } = ficha
   const calStyle = getCalificacionStyle(lead.calificacion)
   const secciones = getSeccionesVisibles(esNacional)
 
@@ -47,7 +50,7 @@ export default async function FichaLeadPage({ params }: PageProps) {
 
   return (
     <main style={{ background: 'var(--color-niebla)', minHeight: '100vh', paddingBottom: '60px' }}>
-      <header style={{ background: 'var(--color-granito)', padding: '0' }}>
+      <header style={{ background: 'var(--color-header-bg)', padding: '0' }}>
         <div style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px 28px' }}>
           <p style={{
             fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase',
@@ -58,7 +61,7 @@ export default async function FichaLeadPage({ params }: PageProps) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <h1 style={{
-                fontSize: '28px', color: 'var(--color-blanco)', fontFamily: 'var(--font-titular)',
+                fontSize: '28px', color: 'var(--color-header-active)', fontFamily: 'var(--font-titular)',
                 fontWeight: 400, marginBottom: '6px', lineHeight: 1.2,
               }}>
                 {lead.nombreCompleto}
@@ -84,9 +87,17 @@ export default async function FichaLeadPage({ params }: PageProps) {
 
       <div style={{ maxWidth: '900px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
+        <Card title="Agenda y plan">
+          <AccionesLead leadId={lead.id} token={generateScopedToken('admin', lead.id)} agenda={agenda} />
+        </Card>
+
         {secciones.map(section => {
           const rows = section.fields
-            .map(key => ({ key, label: LABELS[key] ?? key, value: formatValue((lead as Record<string, unknown>)[key]) }))
+            .map(key => {
+              const dato = (lead as Record<string, unknown>)[key]
+              const value = key === 'consentimientoRGPDAt' && typeof dato === 'string' ? formatFecha(dato) : textoDeRespuesta(key, dato)
+              return { key, label: LABELS[key] ?? key, value }
+            })
             .filter(r => r.value !== '—')
           if (!rows.length) return null
           return (

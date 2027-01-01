@@ -15,20 +15,24 @@ Entre noviembre y diciembre de 2026 se perdió la base de Upstash sin que saltar
 
 La inactividad fue solo la mitad del problema. La otra mitad fue que nadie recibió un aviso.
 
-### Estado al 31/12/2026
+### Estado al 01/01/2027
 
 - **El robot está en marcha.** `scripts\robot.cmd` terminó sin fallas. Cada hora, el Worker de Cloudflare
   llama a `/api/admin/salud`, que usa de verdad Supabase y Upstash, y comprueba Instagram y el resumen
   diario. Hay un aviso por servicio en Healthchecks.io, y los emails de prueba llegaron.
+- **Falta activar el aviso `aemet`**, que avisa cuando hay que renovar la clave del clima. El robot que
+  está en Cloudflare es anterior a ese aviso (ver "Pendientes").
 - El cron de Vercel `/api/admin/resumen-diario` sí corría: el 31/12 a las 07:52 UTC atravesó el bloqueo
   y llegó al endpoint, que respondió 401. El endpoint exigía el header `x-vercel-cron: 1`, que Vercel no
   documenta. Se quitó ese control; `CRON_SECRET` sigue siendo obligatorio. La primera ejecución con el
-  arreglo es la del 01/01/2027.
+  arreglo, el 01/01/2027 a las 07:52 UTC, respondió 200: Resend aceptó el correo.
 - Vercel: la verificación en dos pasos está activada y el login de `/admin` funciona en producción. El
   bloqueo de acceso (All Deployments) sigue activo.
 - Supabase y Upstash están en el plan gratis.
 - No hay ninguna cuenta de Instagram conectada: el feed del Home está vacío por eso, no por un error.
-- Clima (AEMET) y contadores (Google Sheets) funcionan.
+- Los contadores (Google Sheets) funcionan.
+- **El clima (AEMET) falla.** La clave es de junio de 2026 y AEMET rechaza las claves antiguas desde el
+  15/10/2026: unas veces contesta y otras no. Hay que pedir una nueva (ver "Pendientes").
 
 ## Reglas por servicio
 
@@ -46,7 +50,7 @@ La inactividad fue solo la mitad del problema. La otra mitad fue que nadie recib
 | Google Calendar conectado a la agenda | Google anula el permiso tras 6 meses sin uso | Abrir la agenda una vez por mes |
 | Cuenta de Google | Se puede borrar tras 2 años sin uso | Entrar al menos una vez por año |
 | Healthchecks.io | Avisa tras 1 año sin entrar y cierra la cuenta 30 días después | Entrar una vez por año |
-| Clave de AEMET | No vence | Nada |
+| Clave de AEMET | Las nuevas duran 3 meses. Las anteriores, sin fecha, se rechazan cada vez más desde el 15/10/2026 | Pedir otra cada 3 meses (gratis, con un email y un captcha) y cambiarla en Vercel, en `AEMET_API_KEY`. Desde 15 días antes avisan el resumen diario, a Silvana, y la alarma `aemet` (`lib/admin/claveAemet.ts`) |
 | Cloudflare Workers y Resend | No se encontró ninguna regla de inactividad publicada | Entrar una vez por año, por las dudas |
 | Dominio | Todavía sin contratar | Renovación automática y tarjeta vigente desde el primer día |
 | Sesión de `/admin` | Se cierra a las 12 horas, a propósito: el panel tiene datos de clientes. La contraseña no vence | Nada. Cambiar `AUTH_SECRET` cierra las sesiones abiertas |
@@ -70,6 +74,7 @@ sepa el mismo día.
 
 - **Julio de 2027:** comprobar que las tareas de Vercel siguieron corriendo tras el paso a Schedules.
 - **Una vez por mes:** abrir la agenda de Cal.com.
+- **Cada 3 meses:** renovar la clave de AEMET.
 - **Una vez por año:** entrar en Healthchecks.io, Cloudflare, Resend y Google, y revisar este documento
   y la versión de Graph API (`lib/instagram/graph.ts`).
 
@@ -77,6 +82,8 @@ sepa el mismo día.
 
 | Pendiente | Cuándo | Nota |
 |---|---|---|
+| **Clave nueva de AEMET** | Ya | Se pide en <https://opendata.aemet.es>, "Obtención de API Key". Se cambia en Vercel (`AEMET_API_KEY`) y se vuelve a desplegar |
+| **Activar el aviso `aemet`** | Después de cambiar la clave | Abrir `scripts\robot.cmd`. Vuelve a publicar la web, así que también aplica la clave nueva |
 | **A04:** datos legales de Silvana en la política de privacidad | Antes de abrir la web | `app/politica-de-privacidad/page.tsx` sigue con datos sin completar |
 | Quitar el bloqueo de Vercel (All Deployments) | Después de A04 | Es lo que publica el sitio. El robot usa una llave propia, así que sigue funcionando |
 | Vercel Pro | Antes de abrir la web | El plan Hobby es solo para uso personal y no comercial |
@@ -101,4 +108,4 @@ sepa el mismo día.
 - Google, cuentas inactivas: <https://support.google.com/accounts/answer/12418290>
 - Google Calendar, permiso sin uso (fuente no oficial): <https://support.teamable.com/article/766-calendar-disconnect>
 - Healthchecks.io: <https://healthchecks.io/privacy>
-- AEMET: <https://opendata.aemet.es/centrodedescargas/docs/FAQs220424.pdf>
+- AEMET, vencimiento de las claves: <https://opendata.aemet.es/centrodedescargas/novedades>

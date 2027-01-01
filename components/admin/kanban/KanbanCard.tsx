@@ -11,7 +11,9 @@ interface Props {
 }
 
 /**
- * Tarjeta arrastrable del Kanban. El div exterior maneja el drag (useDraggable).
+ * Tarjeta arrastrable del Kanban. El div exterior maneja el drag (useDraggable), sin los
+ * `attributes` de dnd-kit: lo anunciaban como un botón —con otro control adentro— que se mueve
+ * con la barra espaciadora, y acá no hay sensor de teclado.
  * El Link interior provee un <a href> real: Ctrl+Click, teclado y accesibilidad
  * funcionan correctamente. dnd-kit solo cancela el click si hay desplazamiento,
  * así que click sin arrastrar navega por el href del Link.
@@ -20,7 +22,7 @@ export function KanbanCard({ lead }: Props) {
   const calStyle = getCalificacionStyle(lead.calificacion)
   const barra = getCalificacionBarra(lead.calificacion)
 
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: lead.id,
     data: { etapaId: lead.etapaId },
   })
@@ -29,11 +31,10 @@ export function KanbanCard({ lead }: Props) {
     <div
       ref={setNodeRef}
       {...listeners}
-      {...attributes}
       style={{
         background: 'var(--color-blanco)', border: '1px solid var(--color-arena)',
         borderLeft: `4px solid ${barra}`, borderRadius: '8px',
-        cursor: 'grab', touchAction: 'none',
+        cursor: 'grab', touchAction: 'manipulation', WebkitTouchCallout: 'none',
         transform: CSS.Translate.toString(transform),
         opacity: isDragging ? 0.4 : 1,
         boxShadow: isDragging ? '0 8px 16px rgba(0,0,0,0.12)' : 'none',

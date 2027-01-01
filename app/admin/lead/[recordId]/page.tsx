@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { verifyScopedToken } from '@/lib/admin/tokens'
 import { getRecord } from '@/lib/admin/leadsRepo'
-import { HabilitarAgendaButton } from '@/components/admin/HabilitarAgendaButton'
+import { textoDeRespuesta } from '@/lib/gina/etiquetas'
+import { AccionesLead } from '@/components/admin/AccionesLead'
 import { isValidUuid } from '@/lib/utils/validation'
 
 export const metadata: Metadata = {
@@ -79,13 +80,6 @@ const SECTIONS: { title: string; fields: string[] }[] = [
   },
 ]
 
-function formatValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'boolean') return value ? 'Sí' : 'No'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
-  return String(value)
-}
-
 function diasDesde(isoDate: string): number {
   return Math.floor((Date.now() - new Date(isoDate).getTime()) / 86_400_000)
 }
@@ -101,7 +95,7 @@ function formatFecha(isoDate: string): string {
 const CALIFICACION_STYLE: Record<string, { bg: string; color: string; label: string }> = {
   potencial:        { bg: 'var(--color-estado-ok-bg)', color: 'var(--color-estado-ok)', label: 'Potencial alto' },
   'potencial-alto': { bg: 'var(--color-estado-ok-bg)', color: 'var(--color-estado-ok)', label: 'Potencial alto' },
-  'en-desarrollo':  { bg: 'var(--color-estado-alerta-bg)', color: 'var(--color-laton-text)', label: 'En desarrollo' },
+  'en-desarrollo':  { bg: 'var(--color-estado-alerta-bg)', color: 'var(--color-laton-oscuro)', label: 'En desarrollo' },
   bajo:             { bg: 'var(--color-estado-error-bg)', color: 'var(--color-estado-error)', label: 'Bajo' },
   'no-califica':    { bg: 'var(--color-estado-error-bg)', color: 'var(--color-estado-error)', label: 'No califica' },
 }
@@ -123,13 +117,13 @@ function Badge({ text, bg, color }: { text: string; bg: string; color: string })
 function FieldRow({ label, value }: { label: string; value: string }) {
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: '200px 1fr', gap: '8px',
+      display: 'grid', gridTemplateColumns: 'min(200px, 38%) 1fr', gap: '8px',
       padding: '8px 0', borderBottom: '1px solid var(--color-arena)',
     }}>
       <span style={{ fontSize: '13px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)' }}>
         {label}
       </span>
-      <span style={{ fontSize: '14px', color: 'var(--color-granito)', fontFamily: 'var(--font-ui)', fontWeight: value === '—' ? 400 : 500 }}>
+      <span style={{ fontSize: '14px', color: 'var(--color-granito)', fontFamily: 'var(--font-ui)', fontWeight: value === '—' ? 400 : 500, overflowWrap: 'anywhere' }}>
         {value}
       </span>
     </div>
@@ -228,7 +222,6 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
   const email          = String(fields.email ?? '—')
   const calificacion   = String(fields.calificacion ?? '')
   const etiqueta       = String(fields.etiqueta ?? '')
-  const codigoAgenda   = fields.codigoAgenda ? String(fields.codigoAgenda) : undefined
   const createdTime    = typeof fields._createdTime === 'string' ? fields._createdTime : null
   const calStyle       = CALIFICACION_STYLE[calificacion] ?? { bg: 'var(--color-niebla)', color: 'var(--color-pizarra)', label: calificacion || 'Sin calificar' }
   const dias           = createdTime ? diasDesde(createdTime) : null
@@ -237,7 +230,7 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
     <main style={{ background: 'var(--color-niebla)', minHeight: '100vh', paddingBottom: '60px' }}>
 
       {/* ── Cabecera ────────────────────────────────────────────────────────── */}
-      <header style={{ background: 'var(--color-granito)', padding: '0' }}>
+      <header style={{ background: 'var(--color-header-bg)', padding: '0' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto', padding: '32px 24px 28px' }}>
           <p style={{
             fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase',
@@ -249,7 +242,7 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <h1 style={{
-                fontSize: '28px', color: 'var(--color-blanco)', fontFamily: 'var(--font-titular)',
+                fontSize: '28px', color: 'var(--color-header-active)', fontFamily: 'var(--font-titular)',
                 fontWeight: 400, marginBottom: '6px', lineHeight: 1.2,
               }}>
                 {nombre}
@@ -275,7 +268,7 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
               {dias !== null && (
                 <span style={{
                   marginLeft: '10px', fontWeight: 500,
-                  color: dias > 7 ? 'var(--color-estado-error)' : dias > 3 ? 'var(--color-estado-alerta)' : 'var(--color-estado-ok)',
+                  color: dias > 3 ? 'var(--color-laton-claro)' : undefined,
                 }}>
                   · hace {dias} día{dias !== 1 ? 's' : ''}
                   {dias > 7 ? ' ⚠ urgente' : dias > 3 ? ' · seguimiento recomendado' : ''}
@@ -289,23 +282,7 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
       {/* ── Botón habilitar ─────────────────────────────────────────────────── */}
       <div style={{ background: 'var(--color-blanco)', borderBottom: '1px solid var(--color-arena)' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto', padding: '20px 24px' }}>
-          <HabilitarAgendaButton
-            recordId={recordId}
-            token={token}
-            codigoExistente={codigoAgenda}
-          />
-          <a
-            href={`/api/plan/${recordId}/pdf?token=${encodeURIComponent(token)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: 'inline-block', marginTop: '12px',
-              fontSize: '13px', color: 'var(--color-laton-text)',
-              fontFamily: 'var(--font-ui)', textDecoration: 'underline',
-            }}
-          >
-            Ver/descargar plan (PDF)
-          </a>
+          <AccionesLead leadId={recordId} token={token} agenda={fields} />
         </div>
       </div>
 
@@ -313,7 +290,7 @@ export default async function AdminLeadPage({ params, searchParams }: PageProps)
       <div style={{ maxWidth: '760px', margin: '0 auto', padding: '24px' }}>
         {SECTIONS.map(section => {
           const rows = section.fields
-            .map(key => ({ key, label: LABELS[key] ?? key, value: formatValue(fields[key]) }))
+            .map(key => ({ key, label: LABELS[key] ?? key, value: textoDeRespuesta(key, fields[key]) }))
             .filter(r => r.value !== '—')
           if (!rows.length) return null
           return (

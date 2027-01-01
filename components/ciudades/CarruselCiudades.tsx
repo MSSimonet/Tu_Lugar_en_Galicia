@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { CIUDADES, type Ciudad } from "@/lib/ciudades/data";
 import { useSlideInCards } from "@/lib/gsap/useSlideInCards";
 
@@ -93,15 +93,14 @@ function CiudadCard({ ciudad, headingLevel }: { ciudad: Ciudad; headingLevel: "h
       {/* Sin ícono de play: el hover ya reproduce el video y el triángulo sólo
           agregaba un elemento flotante sobre la foto. No es regresión de a11y —
           era aria-hidden, o sea que nunca lo anunció ningún lector de pantalla. */}
-      <div className="absolute inset-x-0 bottom-0 p-5">
-        {/* clamp: a 1.5rem fijo, "Santiago de Compostela" envolvía a 3 líneas en las
-            tarjetas de 208px del grid de 5 columnas y tapaba el 53% de la foto
-            (auditoría 2026-07-19) */}
+      <div className="absolute inset-x-0 bottom-0 p-3 sm:p-5">
+        {/* 4.1vw: en un teléfono chico la tarjeta mide 128-163px y "Compostela" no entraba
+            en una línea, así que el nombre se cortaba. */}
         <Heading
           style={{
             fontFamily: "var(--font-dz-display)",
             fontWeight: "var(--dz-weight-h3)",
-            fontSize: "var(--dz-text-h3)",
+            fontSize: "min(var(--dz-text-h3), 4.1vw)",
             color: "#F3EFE4",
             margin: 0,
           }}

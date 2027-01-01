@@ -40,6 +40,7 @@ export function RenombrarEtapaInline({ etapaId, nombre }: Props) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <input
           autoFocus
+          aria-label="Nombre de la etapa"
           value={valor}
           disabled={loading}
           onChange={e => setValor(e.target.value)}

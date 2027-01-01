@@ -207,7 +207,7 @@ export function SobreSilvanaContenido() {
             className="[font-size:var(--text-md)] leading-[var(--leading-cuerpo)] mb-[var(--space-8)]"
             style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}
           >
-            Si llegaste hasta acá, ya sabes quién soy y por qué hago esto. Ahora lo que me gustaría
+            Si llegaste hasta aquí, ya sabes quién soy y por qué hago esto. Ahora lo que me gustaría
             es conocerte, escuchar tu historia y ver si puedo ayudarte.
           </p>
           <div className="flex flex-col items-center gap-[var(--space-4)]">

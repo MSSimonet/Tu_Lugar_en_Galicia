@@ -13,10 +13,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { isValidUuid } from '@/lib/utils/validation'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
 import { consumirMensajePendiente } from '@/lib/comunidad/mensajes'
+import type { MotivoSobre } from '@/lib/comunidad/sobreFirmado'
 import { sendEmail } from '@/lib/admin/email'
 import { buildComunidadMensajeEmail } from '@/lib/comunidad/email'
 import type { ComunidadPerfil } from '@/lib/comunidad/types'
@@ -31,22 +33,15 @@ const ratelimit =
       })
     : null
 
-const MENSAJES: Record<'invalido' | 'expirado' | 'usado', string> = {
+const MENSAJES: Record<MotivoSobre, string> = {
   invalido: 'Este enlace no es válido. Vuelve a escribir el mensaje desde el mapa.',
   expirado: 'Este enlace caducó — vale una hora. Vuelve a escribir el mensaje desde el mapa.',
   usado: 'Este mensaje ya se envió, o pasó más de una hora desde que lo escribiste.',
+  'no-disponible': 'No pudimos comprobar el enlace ahora mismo. Espera un minuto y vuelve a intentarlo.',
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -81,7 +76,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const pendiente = await consumirMensajePendiente(id, token)
   if (!pendiente.ok) {
-    return NextResponse.json({ error: MENSAJES[pendiente.motivo] }, { status: 400 })
+    const status = pendiente.motivo === 'no-disponible' ? 503 : 400
+    return NextResponse.json({ error: MENSAJES[pendiente.motivo] }, { status })
   }
 
   // El destinatario se vuelve a buscar AHORA, no se guardó su email en el sobre. Dos motivos:
@@ -103,7 +99,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       `[comunidad/mensaje/confirmar] error buscando destinatario — ts: ${new Date().toISOString()}`,
       err instanceof Error ? err.name : 'unknown',
     )
-    return NextResponse.json({ error: 'No se pudo enviar el mensaje. Intenta de nuevo.' }, { status: 500 })
+    // El sobre ya se consumió, así que este enlace no sirve para reintentar. Se dice.
+    return NextResponse.json(
+      { error: 'No se pudo enviar el mensaje. Vuelve a escribirlo desde el mapa.' },
+      { status: 500 },
+    )
   }
 
   if (!destinatario) {
@@ -125,7 +125,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (err) {
     const status = err instanceof Error ? err.message.match(/^Resend error (\d+)/)?.[1] : undefined
     console.error(`[comunidad/mensaje/confirmar] Resend falló — status: ${status ?? 'desconocido'}, ts: ${new Date().toISOString()}`)
-    // El sobre ya se consumió, así que este enlace no sirve para reintentar. Se dice.
     return NextResponse.json(
       { error: 'No se pudo enviar el mensaje. Vuelve a escribirlo desde el mapa.' },
       { status: 500 },

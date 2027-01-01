@@ -1,12 +1,13 @@
 import { MuroLlavesGrid, type FotoMuroLlaves } from "./MuroLlavesGrid";
 
+// Cada `alt` lleva el nombre escrito en la propia foto.
 const llaves: FotoMuroLlaves[] = [
-  { src: "/images/llaves/llaves1.jpg", alt: "Entrega de llaves — familia Rojas, Vigo" },
-  { src: "/images/llaves/llaves2.jpg", alt: "Entrega de llaves — familia Ferreira, A Coruña" },
-  { src: "/images/llaves/llaves3.jpg", alt: "Entrega de llaves — familia Castillo, Santiago de Compostela" },
-  { src: "/images/llaves/llaves4.jpg", alt: "Entrega de llaves — familia Méndez, Pontevedra" },
-  { src: "/images/llaves/llaves5.jpg", alt: "Entrega de llaves — familia García, Vigo" },
-  { src: "/images/llaves/llaves6.jpg", alt: "Entrega de llaves — familia López, A Coruña" },
+  { src: "/images/llaves/llaves1.jpg", alt: "Entrega de llaves — Talia, Yoan y familia" },
+  { src: "/images/llaves/llaves2.jpg", alt: "Entrega de llaves — Lucas y Thayna" },
+  { src: "/images/llaves/llaves3.jpg", alt: "Entrega de llaves — Vero, Lucas y familia" },
+  { src: "/images/llaves/llaves4.jpg", alt: "Entrega de llaves — Flavia y Gabriel" },
+  { src: "/images/llaves/llaves5.jpg", alt: "Entrega de llaves — Hernán y Erica" },
+  { src: "/images/llaves/llaves6.jpg", alt: "Entrega de llaves — Cris y Brandon" },
 ];
 
 export function MuroLlavesPreview() {

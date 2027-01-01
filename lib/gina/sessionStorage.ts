@@ -10,6 +10,7 @@
  * (máx. 24 h, o hasta que el lead se guarda en Supabase).
  */
 
+import type { Enlace } from './flowEngine'
 import type { GinaSession } from './session'
 
 const STORAGE_KEY = 'gina_session_v1'
@@ -20,6 +21,7 @@ type MensajeGuardado = {
   id: string
   de: 'gina' | 'usuario'
   texto: string
+  enlace?: Enlace
   pasoId?: string
   campo?: string
 }

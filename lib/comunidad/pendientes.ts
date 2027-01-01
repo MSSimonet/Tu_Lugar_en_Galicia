@@ -23,7 +23,7 @@
  * los otros dos flujos de enlace por mail. Acá queda solo lo propio del alta.
  */
 
-import { crearSobre, abrirSobre } from './sobreFirmado'
+import { crearSobre, abrirSobre, type MotivoSobre } from './sobreFirmado'
 import type { UpsertPerfilInput } from './perfil'
 
 /**
@@ -36,16 +36,11 @@ const TTL_SEGUNDOS = 24 * 60 * 60
 
 export type ResultadoPendiente =
   | { ok: true; perfil: UpsertPerfilInput }
-  /** Firma que no valida, token malformado, o id que no es uuid. */
-  | { ok: false; motivo: 'invalido' }
-  /** Firma válida pero emitida hace más de 24 h. */
-  | { ok: false; motivo: 'expirado' }
-  /** Firma válida y vigente, pero el payload ya no está: se consumió o venció en Redis. */
-  | { ok: false; motivo: 'usado' }
+  | { ok: false; motivo: MotivoSobre }
 
 /**
  * Guarda el perfil pendiente y devuelve el par (id, token) que arma el link del mail.
- * Devuelve null si falta la config de Upstash — el llamador decide el status.
+ * Devuelve null si Upstash no está disponible — el llamador decide el status.
  */
 export async function crearPendiente(
   perfil: UpsertPerfilInput,

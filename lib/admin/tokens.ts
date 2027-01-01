@@ -9,9 +9,10 @@ const TTL_MS = 24 * 60 * 60 * 1000 // 24 horas
  * anónimo servía para habilitar agenda, descargar el PDF o abrir la ficha — un deputado
  * confundido. Con el ámbito adentro, el token público ('gina-sesion') no autoriza nada de admin.
  *
- * - 'admin'       — acciones de operadora: ficha, PDF y habilitar-agenda. Lo acuñan solo los
- *                   emails que recibe Silvana (resumen-diario, recordatorio-silvana, webhook de
- *                   Cal.com). Un mismo token de email abre los tres consumidores a propósito.
+ * - 'admin'       — acciones de operadora: ficha, PDF y habilitar-agenda. Lo acuñan los emails
+ *                   que recibe Silvana (resumen-diario, recordatorio-silvana, webhook de Cal.com)
+ *                   y la ficha del CRM, que ya exige sesión. Un mismo token abre los tres
+ *                   consumidores a propósito.
  * - 'gina-sesion' — integridad de la sesión del cuestionario público: prueba que el cliente no
  *                   inyectó un leadId ajeno. Solo lo verifica /api/gina; no autoriza nada más.
  */

@@ -24,7 +24,7 @@ Contexto completo del negocio, marca, competencia y producto en:
 - `/docs/legal-terminos-privacidad.md` — fuente de la política de privacidad real (datos fiscales pendientes de completar)
 - `/docs/servicios-y-vencimientos.md` — qué se apaga, se borra o vence en cada servicio, y cómo evitarlo
 - `/docs/login-admin.md` — qué hacer si no se puede entrar a `/admin`
-- `/docs/comunidad-de-acogida.md` — 🟢 **Implementado y verificado end-to-end (2026-07-10)**. Mapa de comunidad (Fase 5): registro → geocoding → upsert en Supabase → réplica en Airtable → mapa con clustering → tooltip condicional → mensaje privado por email, probado con datos reales contra la infraestructura real y confirmado funcionando (incluye entrega de email confirmada por Resend). Corregidos 4 bugs reales encontrados en la verificación (detalle en el doc §8.3). Pendiente: deploy a Vercel (solo se verificó contra dev local hablándole a los servicios reales) y revisión RGPD de `Legal Compliance Checker` antes de anunciar la sección públicamente.
+- `/docs/comunidad-de-acogida.md` — 🟢 **Implementado y verificado end-to-end (2026-07-10)**. Mapa de comunidad (Fase 5): registro → geocoding → upsert en Supabase → mapa con clustering → tooltip condicional → mensaje privado por email, probado con datos reales contra la infraestructura real y confirmado funcionando (incluye entrega de email confirmada por Resend). Corregidos 4 bugs reales encontrados en la verificación (detalle en el doc §8.3). Desplegado y verificado también en producción (`docs/arranque.md` §5.22). Pendiente: revisión RGPD de `Legal Compliance Checker` antes de anunciar la sección públicamente.
 
 ---
 
@@ -37,17 +37,17 @@ Contexto completo del negocio, marca, competencia y producto en:
   ver `docs/crm-supabase-fase0.md`. El proyecto ya no usa Airtable en ningún código: el puente de
   Comunidad (`lib/comunidad/airtable.ts`) también se eliminó, el 2026-07-16 (Fase 5 de retiro de
   Airtable, ver `docs/crm-supabase-fase0.md` §3).
-- **IA (Gina):** **API de Gemini (Google)** llamada desde API routes de Next.js (clave solo en servidor).
-  Decisión vigente: Gemini por costo. NO volver a la API de Claude/Anthropic sin un ADR.
-  La clave va en `GEMINI_API_KEY` (solo servidor) — nunca en el cliente ni en el repo.
+- **IA (Gina):** **ninguna**. Gina es un motor de reglas (`lib/gina/flowEngine.ts` + `lib/gina/flow.json`).
+  Se descartó usar un modelo de IA para que nunca invente una respuesta sobre visados o documentación
+  (ADR-008, 2026-07-16). Sumar una IA requiere un ADR nuevo.
 - **Base de datos:** Supabase/Postgres — en producción desde la migración de leads (2026-07-12) y
   desde Comunidad (Fase 5, ver más abajo). La idea original de "sin base de datos hasta Fase 5"
   quedó superada por la decisión de negocio de abandonar Airtable por completo.
 - **Agenda:** Cal.com embebido — **Pagos:** Stripe (Fase 6)
 - **Comunidad (Fase 5):** **Supabase** — dependencia sumada al stack (`@supabase/supabase-js`,
   `leaflet`, `react-leaflet`, `leaflet.markercluster`), implementada y verificada end-to-end
-  según `/docs/comunidad-de-acogida.md` (2026-07-10). Falta el deploy a Vercel para confirmar
-  en el dominio de producción — la verificación fue contra dev local + servicios reales.
+  según `/docs/comunidad-de-acogida.md` (2026-07-10), y en producción el 2026-08-11
+  (`docs/arranque.md` §5.22).
 
 > ⛔ **No usar PHP / Laravel / Livewire / Filament.** Vercel es nativo de JS/Next.js.
 > Si un agente sugiere PHP, está mal asignado.
@@ -155,14 +155,14 @@ El 2026-06-28 se realizó la primera auditoría total del proyecto (código, seg
 |---|---|---|---|
 | A01 | ✅ Resuelto | `/api/plan/[recordId]/pdf` — auth implementada con `verifyAdminToken` (token HMAC-SHA256 en query param) | `app/api/plan/[recordId]/pdf/route.ts` |
 | A02 | ✅ Resuelto | Logs de error saneados en 5 puntos (calcom webhook ×3, gina retry ×1) — se reemplazó el volcado de `err`/body crudo por status HTTP + timestamp + recordId, para que ningún log pueda arrastrar el email del cliente vía mensajes de error de Airtable/Resend (sesión 2026-07-04) | `app/api/webhooks/calcom/route.ts`, `app/api/gina/route.ts` |
-| A03 | ✅ Resuelto (parcial) | Rate limiting con Upstash por IP: 230 peticiones cada 10 min (46 por conversación × 5). **Si faltan las env vars, fail-closed:** responde 503. **Si las env vars están pero Upstash falla, fail-open** desde `4b2711f` (2026-10-22): registra el error y deja pasar la solicitud, así que Gina sigue funcionando **sin límite** hasta que Upstash vuelva. Decisión deliberada para que una caída de Redis no deje a los usuarios sin servicio; verificado en local el 2026-12-31 con el host de Upstash caído | `app/api/gina/route.ts` |
+| A03 | ✅ Resuelto (parcial) | Rate limiting con Upstash por IP: 230 peticiones cada 10 min (46 por conversación × 5). **Si faltan las env vars, fail-closed:** responde 503. **Si las env vars están pero Upstash falla, fail-open** desde `4b2711f` (2026-10-22): registra el error y deja pasar la solicitud, así que Gina sigue funcionando **sin límite** hasta que Upstash vuelva. Decisión deliberada para que una caída de Redis no deje a los usuarios sin servicio; verificado en local el 2026-12-31 con el host de Upstash caído. Desde la auditoría del 2026-12-31 hay además topes por correo de destino y por IP para lo que guarda o envía algo (`lib/seguridad/topes.ts`), con el mismo comportamiento | `app/api/gina/route.ts` |
 | A04 | 🔴 Crítico | Política de Privacidad con TODO sin completar en producción | `app/politica-de-privacidad/page.tsx` |
-| A05 | ✅ Resuelto (parcial) | CSP implementada en `middleware.ts` vía hashes SHA-256 en `script-src` (sin `unsafe-inline`). `style-src` mantiene `unsafe-inline` porque el proyecto usa `style={{}}` inline de forma masiva — decisión documentada en el propio archivo (mismo tema que A3 de la auditoría 2026-07-04) | `middleware.ts` |
+| A05 | ✅ Resuelto (parcial) | CSP implementada en `middleware.ts` con un nonce por solicitud y un solo hash SHA-256, el del script del tema, en `script-src` (sin `unsafe-inline`). `style-src` mantiene `unsafe-inline` porque el proyecto usa `style={{}}` inline de forma masiva — decisión documentada en el propio archivo (mismo tema que A3 de la auditoría 2026-07-04) | `middleware.ts` |
 | A06 | ✅ Resuelto | HSTS ya configurado (`Strict-Transport-Security: max-age=63072000; includeSubDomains` para todas las rutas) | `vercel.json:32-35` |
-| A07 | ✅ Resuelto | `consentimientoRGPD` se lee de `sesion.respuestas['rgpd'] === 'acepto'`, respuesta real de un paso de opt-in del usuario en `flow.json`. Caveat menor: la rama "ver política" no vuelve a preguntar el consentimiento antes de continuar a `p1_nombre` | `app/api/gina/route.ts`, `lib/gina/flow.json` |
+| A07 | ✅ Resuelto | `consentimientoRGPD` se lee de `sesion.respuestas['rgpd'] === 'acepto'`, respuesta real de un paso de opt-in del usuario en `flow.json`. Desde el 2026-12-31, "ver política" vuelve a la pregunta del consentimiento y el servidor no guarda nada si falta | `app/api/gina/route.ts`, `lib/gina/flow.json` |
 | A08 | ✅ Resuelto | WhatsApp ya no existe (reemplazado por formulario de contacto en toda la web, commit `a19e4a7`). La URL de Cal.com ya no es placeholder: `CALCOM_URL = "https://cal.com/tu-lugar-en-galicia/reunion"`, verificada el 2026-08-01 con HTTP 200 y `<title>` "Reunión \| Tu Lugar en Galicia \| Cal.com" (control: una ruta inventada del mismo perfil da 404, así que el 200 significa algo) | `lib/config/site.ts:3` |
 | A09 | 🟢 Aceptado | Evaluado en sesión 2026-07-04: riesgo residual bajo (destinatario único conocido, `no-referrer` activo en rutas admin, TTL ya en 24h desde A15, sin analytics de terceros instalado). Se decidió no tocar el esquema de tokens — ver razonamiento completo en `docs/arranque.md` | `lib/admin/tokens.ts` |
-| A11 | ✅ Resuelto | `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` añadidas al example el 2026-08-01. Hoy **15** endpoints dependen de ellas (verificado en el código el 2026-12-31). **Si faltan las env vars, los 15 son fail-closed** (503). **Si están pero Upstash falla:** (a) *fail-closed*, solo el login de admin (`auth/[...nextauth]`), que responde 503 también ante timeout; (b) *rate limit fail-open* en 13: `gina`, `contacto`, `lead`, `plan/[recordId]/pdf`, `admin/habilitar-agenda/[recordId]` y los 8 de `comunidad/`; (c) `admin/salud` no tiene rate limit y responde 503 nombrando a `upstash` en `fallas`. Aparte, `admin/resumen-diario` anota ahí su última ejecución, pero funciona igual si Upstash falla. Ojo: 6 de los 8 de Comunidad (`registro`, `confirmar`, `mensaje`, `mensaje/confirmar`, `gestionar/solicitar`, `gestionar/aplicar`) además guardan o leen sus enlaces firmados en Redis, así que pasan el rate limit pero no completan la operación; `foto` y `[id]/contacto` sí funcionan | `.env.local.example`, `app/api/**` |
+| A11 | ✅ Resuelto | `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` añadidas al example el 2026-08-01. Hoy **15** endpoints dependen de ellas (verificado en el código el 2026-12-31). **Si faltan las env vars, los 15 son fail-closed** (503). **Si están pero Upstash falla:** (a) *fail-closed*, solo el login de admin (`auth/[...nextauth]`), que responde 503 también ante timeout; (b) *rate limit fail-open* en 13: `gina`, `contacto`, `lead`, `plan/[recordId]/pdf`, `admin/habilitar-agenda/[recordId]` y los 8 de `comunidad/`; (c) `admin/salud` no tiene rate limit y responde 503 nombrando a `upstash` en `fallas`. Aparte, `admin/resumen-diario` anota ahí su última ejecución, pero funciona igual si Upstash falla. Los topes de `lib/seguridad/topes.ts` siguen la misma regla: 503 sin las variables, dejan pasar si Upstash falla. Ojo: 6 de los 8 de Comunidad (`registro`, `confirmar`, `mensaje`, `mensaje/confirmar`, `gestionar/solicitar`, `gestionar/aplicar`) además guardan o leen sus enlaces firmados en Redis, así que pasan el rate limit pero no completan la operación; `foto` y `[id]/contacto` sí funcionan | `.env.local.example`, `app/api/**` |
 | A12 | ✅ Resuelto | `OPENWEATHER_API_KEY` ya se había eliminado. `CALCOM_API_KEY` eliminada del example el 2026-08-01 tras confirmar por grep que no aparece en ningún `.ts/.tsx/.js/.jsx` | `.env.local.example` |
 | A13 | 🟢 Aceptado | Ya no hay ningún embed de terceros (Windy u otro): el componente es un placeholder estático "Próximamente" sin autorización legal pendiente — comentario del archivo actualizado al estado real en commit `4b54856`. Pendiente real: decisión de producto sobre qué cámara mostrar | `components/ciudad/VistaEnVivo.tsx` |
 | A14 | 🟡 Medio | Imágenes placeholder en producción (Testimonios, Silvana, MuroLlaves) | múltiples |
@@ -174,7 +174,20 @@ El 2026-06-28 se realizó la primera auditoría total del proyecto (código, seg
 - El `Security Engineer` debe revisar todos los cambios en `/app/api/admin/` antes de merge.
 - La `Política de Privacidad` debe estar completa (sin TodoBlock) antes del lanzamiento público.
 
+### Auditoría integral (2026-12-31)
+
+Informe, arreglos y pendientes: `docs/auditoria-integral-2026-12-31.md`. Cubrió las **33 rutas** de `app/api`
+(`find app/api -name route.ts`), incluidas las 22 que nunca se habían auditado y `auth/[...nextauth]`. Se
+borró `admin/expirar-codigos`: nadie la llamaba, y el vencimiento de los códigos ahora se calcula por fecha
+en `lib/admin/agenda.ts`.
+
+- **Origen:** usar `esMismoOrigen()` (`lib/seguridad/origen.ts`) en toda ruta nueva que reciba un
+  formulario. No volver a copiar una lista de dominios.
+- **Si manda un correo a una dirección sin verificar:** sumar un tope en `lib/seguridad/topes.ts`.
+
 ### Auditoría de seguridad — Fase 1 (2026-07-04)
+
+> Foto histórica. Lo que esta sección da por "sin auditar" se revisó el 2026-12-31.
 
 Auditoría completa de los 11 endpoints `/api/*` **que existían en esa fecha**: secretos, auth/autorización, validación de inputs, rate limiting, CORS/headers, dependencias, webhooks, manejo de errores.
 
@@ -208,22 +221,15 @@ Auditoría completa de los 11 endpoints `/api/*` **que existían en esa fecha**:
 | Instagram | 5 | `admin/instagram/autorizar`, `admin/instagram/callback`, `admin/instagram/conectar`, `admin/instagram/refrescar-token`, `instagram/posts` |
 | **Auth** | 1 | **`auth/[...nextauth]`** — no entraba en ninguno de los tres grupos que listaba la versión anterior de esta nota, y es la autenticación de todo `/admin`. Ver M4 sobre el *fail-open* de `next-auth` ya parcheado en `bc67141` |
 
-> 🔴 **Prioridad — `auth/[...nextauth]` está pendiente de revisión de SEGURIDAD, no solo de
-> documentación.** No es un ajuste de conteo: es la ruta de autenticación del panel `/admin` —M4
-> documenta que el *fail-open* de `next-auth` pegaba en `/admin/**`, y bajo `app/api/admin/` hay
-> **16** rutas— y nunca pasó por una auditoría. Se cayó del mapa porque las tres etiquetas
-> de la nota anterior no la cubrían, no porque alguien la evaluara y la descartara. El parche de
-> `bc67141` (M4) fue un bump de dependencia por CVE — **no** una revisión de esta ruta. Revisarla
-> antes que cualquier otro grupo de los de arriba.
-
-No tratar esta sección como si certificara la superficie completa de la API.
+> ✅ **`auth/[...nextauth]` revisada el 2026-12-31**, junto con las otras 21: sin problemas graves. Tiene
+> límite por IP, bloqueo por cuenta (`lib/admin/loginAttempts.ts`) y responde 503 si Upstash falla.
 
 | ID | Severidad | Estado |
 |---|---|---|
 | C1 | 🔴 Crítico | ✅ Resuelto — IDOR en `/api/gina`: el cliente controlaba `sesion.airtableRecordId` sin verificación, permitiendo sobrescribir el lead de otra persona. Fix: firma HMAC del recordId (`generateAdminToken`/`verifyAdminToken`), verificada en cada request (commit `b8a2327`) |
 | C2 | 🔴 Crítico | ✅ Resuelto — HTML sin escapar en templates de mail (`buildContactoEmail`, `buildAgendaEmail`, `buildConfirmacionEmail` de Cal.com). Fix: `escapeHtml()` en `lib/admin/email.ts` (commit `c960296`). El caso que había quedado pendiente (`recordatorio-silvana/route.ts` interpolaba `plataforma` sin escape) también fue corregido — ya usa `escapeHtml()` |
 | A1-A4 | 🟠 Alto | A1 (rate limit `/api/contacto`), A2 (rate limit fail-open en `/api/lead`) y A4 (límite de tamaño en respuestas array de Gina) resueltos en `c873534`. Pendiente: A3 — CSP con `unsafe-inline` en `style-src` (ver A05 de la tabla de arriba). Detalle en `docs/arranque.md` |
-| M1-M4 | 🟡 Medio | M1 (rate limit en endpoints de token admin), M2 (conflicto de precedencia del header Referrer-Policy) y M3 (mensajes de error internos expuestos en `/api/gina`) resueltos en `4b54856`. **M4 actualizado 2026-07-31 — la descripción anterior ("2 moderadas, tooling de build no servido al usuario") había quedado obsoleta:** el gate pre-merge encontró **13 vulnerabilidades, 2 críticas y 6 altas**, entre ellas el *fail-open* de `next-auth` (pegaba en `/admin/**`) y el bypass de middleware de `next` (anulaba de un golpe la protección de `/admin` y la CSP, que viven en el mismo archivo). Parcheado en `bc67141` (`next` 16.2.12, `next-auth` beta.32) → **0 críticas**. Estado actual: **3 altas** (`postcss@8.4.31` y `sharp@0.34.5` que `next` empaqueta dentro de `node_modules/next/node_modules/`; las de nivel superior sí están parcheadas) **sin fix publicado** — npm propone bajar a `next@9.3.3`, siete majors atrás, así que depende de un release de Vercel; y **3 moderadas** (`@storybook/addon-mcp`, `valibot`) en devDependencies que no se sirven al usuario | `docs/arranque.md` |
+| M1-M4 | 🟡 Medio | M1 (rate limit en endpoints de token admin), M2 (conflicto de precedencia del header Referrer-Policy) y M3 (mensajes de error internos expuestos en `/api/gina`) resueltos en `4b54856`. **M4 al 2026-12-31: cero vulnerabilidades en lo que se publica.** Quedan moderadas, todas en herramientas de desarrollo (Storybook), que piden un cambio de versión mayor. **Histórico, 2026-07-31 — la descripción anterior ("2 moderadas, tooling de build no servido al usuario") había quedado obsoleta:** el gate pre-merge encontró **13 vulnerabilidades, 2 críticas y 6 altas**, entre ellas el *fail-open* de `next-auth` (pegaba en `/admin/**`) y el bypass de middleware de `next` (anulaba de un golpe la protección de `/admin` y la CSP, que viven en el mismo archivo). Parcheado en `bc67141` (`next` 16.2.12, `next-auth` beta.32) → **0 críticas**. Quedaban **3 altas** (`postcss@8.4.31` y `sharp@0.34.5` que `next` empaqueta dentro de `node_modules/next/node_modules/`; las de nivel superior sí están parcheadas) **sin fix publicado** — npm propone bajar a `next@9.3.3`, siete majors atrás, así que depende de un release de Vercel; y **3 moderadas** (`@storybook/addon-mcp`, `valibot`) en devDependencies que no se sirven al usuario | `docs/arranque.md` |
 
 ### Auditoría UX/UI completa (2026-07-04)
 

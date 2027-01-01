@@ -1,7 +1,12 @@
 # Documento de arranque — Tu Lugar en Galicia
 
-> Actualizado 2026-08-09. Próxima sesión: leer este archivo antes de actuar.
+> Actualizado 2027-01-01. Próxima sesión: leer este archivo antes de actuar.
 > Reglas completas en `CLAUDE.md`.
+>
+> **Sesión 2026-12-31 — auditoría integral** (rama `fix/auditoria-integral`, integrada en `main` el 2027-01-01).
+> Se revisó todo: las 33 rutas de la API, las 31 páginas, el panel, Gina, el Plan Estratégico en PDF,
+> los correos y la agenda. Cerró R2 (§5.1), §5.15, §5.19 y §5.20. El detalle y todo lo que queda
+> pendiente está en `docs/auditoria-integral-2026-12-31.md`.
 >
 > **Sesión 2026-08-09** (rama `fix/hallazgos-agosto-2`, 5 commits, mergeada en `a555ce0`):
 > se cerraron los tres pendientes de esta lista — §5.7 (skill de voz), §5.6 (sobrescritura de
@@ -28,17 +33,16 @@
 
 | Parámetro | Valor |
 |---|---|
-| **Stack** | Next.js 16.2.6 (App Router) · TypeScript · Tailwind CSS v4 · Vercel |
+| **Stack** | Next.js 16.5.3 (App Router) · TypeScript · Tailwind CSS v4 · Vercel |
 | **URL producción** | `https://tu-lugar-en-galicia.vercel.app` (dominio `tulugarengalicia.com` pendiente) |
-| **Rama activa** | `main` — working tree limpio, sin cambios pendientes |
+| **Rama activa** | `main`. La auditoría del 2026-12-31 se integró el 2027-01-01 |
 | **Auto-deploy** | Vercel ← GitHub `main` |
-| **CDN / DNS / SSL** | Cloudflare (pendiente: apuntar dominio propio) |
+| **CDN / DNS / SSL** | Vercel. Cloudflare solo para el DNS, con la nube gris (pendiente: registrar el dominio). Ver `docs/ARCHITECTURE.md` §6 |
 | **CRM / Leads** | Supabase/Postgres (migrado desde Airtable el 2026-07-12 — ver `docs/crm-supabase-fase0.md`) |
-| **IA (Gina)** | Gemini API (ADR-008 vigente — NO cambiar a Claude sin ADR) |
-| **tsc** | 0 errores (verificado en `c960296`) |
-| **build** | no re-verificado tras `c960296` — pendiente correr `npm run build` en próxima sesión |
-| **Última sesión** | 2026-07-04 |
-| **Fase actual** | Fase 1 (marketing + Gina + flujo agenda — completados). Auditoría de seguridad Fase 1 completa, auditoría UX/UI completa. Pendiente: fase de performance + QA funcional end-to-end + limpieza de código muerto |
+| **IA (Gina)** | Ninguna: Gina es un motor de reglas (ADR-008, 2026-07-16). Usar una IA requiere un ADR nuevo |
+| **tsc · eslint · build · tests** | Ver "Estado técnico al cierre", al final |
+| **Última sesión** | 2027-01-01 |
+| **Fase actual** | Fase 1 y Fase 5 (Comunidad) construidas. Auditoría integral hecha el 2026-12-31. Para abrir la web faltan los datos legales (A04), el dominio y los planes de pago: ver `docs/servicios-y-vencimientos.md` |
 
 ### Commits desde el estado certificado anterior (9b223a7) — 7 en total
 
@@ -203,8 +207,8 @@ Lista consolidada. Nada de código hasta que Silvana confirme.
 |---|---|---|
 | S2 | Cuenta Cal.com — event types configurados con disponibilidad real | Cal.com → crear/verificar evento "Videollamada 30 min" con horarios reales |
 | S8 | Feed Instagram — **ya no es Behold.so** | Silvana conecta su cuenta desde `/api/admin/instagram/conectar` (Graph API vía Facebook Login). Después: cargar `INSTAGRAM_EXPECTED_IG_USER_ID` en Vercel |
-| S9 | Google Sheet El Marcador | Sheet ID → `SHEET_MARCADOR_ID` en Vercel |
-| S10 | Dominio `tulugarengalicia.com` | Registrar → **cargar `NEXT_PUBLIC_SITE_URL` en Vercel y redeployar (§5.19 — ANTES del DNS, o los formularios dan 403)** → Cloudflare DNS → Vercel Domains. Cierra también §5.16 |
+| ~~S9~~ | ~~Google Sheet El Marcador~~ | ✅ **RESUELTO** — conectada: producción devuelve los datos de la hoja (2026-12-31). Hay que actualizarla a mano todos los meses, porque la portada dice "este mes" |
+| S10 | Dominio `tulugarengalicia.com` | Registrar → **cargar `NEXT_PUBLIC_SITE_URL` en Vercel y redeployar** (sin ella, los enlaces de los correos siguen yendo a la dirección de Vercel) → Cloudflare DNS con la nube gris → Vercel Domains. Después, verificar el dominio en Resend y cargar `RESEND_FROM_EMAIL`. Cierra también §5.16 |
 
 ---
 
@@ -214,8 +218,8 @@ Lista consolidada. Nada de código hasta que Silvana confirme.
 
 | # | Pendiente | Detalle |
 |---|---|---|
-| **PDF del plan estratégico** | R3 resuelto (sesión 2026-07-03). Lead de prueba disponible: `recgLT5e61Im5mrhN` (etiqueta: `seguimiento-futuro`, no tiene `codigoAgenda`). Generar token con `generateAdminToken` y probar `/admin/lead/recgLT5e61Im5mrhN` | Pendiente verificación visual |
-| **R2: `sesion.completado = false`** | En el E2E de Gina, `localStorage['gina_session_v1'].sesion.completado` quedó en `false` a pesar de llegar a `pasoActual === 'despedida'`. Posible desincronización entre estado React y localStorage tras el último guardado. No investigado — sin impacto visible en UX confirmado | Técnico, baja urgencia |
+| ~~**PDF del plan estratégico**~~ | ✅ **VERIFICADO el 2026-12-31** — un plan completo leído página por página y 56 planes distintos generados (348 páginas), sin títulos solos al pie ni páginas casi vacías | Cerrado |
+| ~~**R2: `sesion.completado = false`**~~ | ✅ **RESUELTO (2026-12-31)** — `completado` solo se marcaba al responder después del paso final, que no tiene respuesta. Ahora se marca al llegar a él (`lib/gina/flowEngine.ts`), y al volver a abrir el chat empieza una conversación nueva | — |
 | **Calendario propio (reemplazo Cal.com)** | Eliminar branding Cal.com sin depender del plan Teams ($12/mes). Implica desarrollo propio de disponibilidad de slots, sincronización de calendario, envío de invitaciones — no es un ajuste menor. Evaluar cuando el volumen de reservas lo justifique | Backlog / futuro — no urgente |
 
 ### 5.2 — Auditoría de seguridad (sesión 2026-07-04) — pendientes
@@ -621,7 +625,11 @@ en un modal de verdad con foco atrapado y fondo inerte. Lo primero es casi segur
 **No se tocó** porque `DESIGN.md` §7 prohíbe tocar `components/gina/**` fuera de forma/color/
 animación. Requiere una tarea propia con el `Accessibility Auditor`.
 
-### 5.15 — 🟢 Riesgo residual aceptado: canal lateral de tiempo en `/api/comunidad/gestionar/solicitar` (2026-08-09)
+### 5.15 — ✅ CERRADO — canal lateral de tiempo en `/api/comunidad/gestionar/solicitar` (2026-08-09 → 2026-12-31)
+
+> **Cerrado el 2026-12-31.** El enlace se crea y se envía con `after()` de Next.js, es decir, después de
+> responder. Los dos caminos tardan lo mismo y un fallo de Resend se sigue registrando, así que no hubo
+> que pagar ninguno de los dos precios de abajo. Lo que sigue es el razonamiento original.
 
 **Aceptado, no pendiente de arreglo.** Decisión del usuario al mergear `78c2373`. Se documenta
 para que no se "descubra" de nuevo en una auditoría futura y se trate como hallazgo.
@@ -738,7 +746,12 @@ una sola línea —`.gitignore text eol=lf`— haría que git normalice ese arch
 desaparezca para siempre. Precio: fuerza **una** renormalización ruidosa la próxima vez que se
 toque, y después nunca más. No se aplicó porque merece decidirse en frío, no de paso.
 
-### 5.19 — 🔴 ALTA — `NEXT_PUBLIC_SITE_URL` sin cargar deja el dominio propio fuera del allowlist de orígenes (2026-08-11)
+### 5.19 — ✅ RESUELTO — `NEXT_PUBLIC_SITE_URL` sin cargar dejaba el dominio propio fuera del allowlist de orígenes (2026-08-11 → 2026-12-31)
+
+> **Resuelto el 2026-12-31.** Ya no hay una lista fija copiada en cada ruta. `esMismoOrigen()`
+> (`lib/seguridad/origen.ts`) acepta la solicitud cuando viene del mismo dominio que la recibe, así que
+> el dominio nuevo va a funcionar sin tocar código. `NEXT_PUBLIC_SITE_URL` **sigue haciendo falta** para
+> los enlaces de los correos. Lo que sigue es el hallazgo original.
 
 **Hoy no rompe nada. El día que se registre `tulugarengalicia.com` rompe TODOS los formularios
 del sitio, y el orden en que se hagan las dos cosas decide si hay caída o no.**
@@ -799,7 +812,10 @@ mensajes privados y gestión de perfil. Sin error visible más que un fallo gen�
 > resolverlo por DNS — el servidor solo lee la cabecera `Origin`, así que basta mandarla a mano
 > contra el alias de Vercel. Es el control que se usó acá.
 
-### 5.20 — 🟡 MEDIA — 21 de los 32 endpoints nunca pasaron por una auditoría de seguridad (2026-08-11)
+### 5.20 — ✅ CERRADO — 21 de los 32 endpoints nunca pasaron por una auditoría de seguridad (2026-08-11 → 2026-12-31)
+
+> **Cerrado el 2026-12-31.** Se revisaron las 33 rutas de hoy, incluida `auth/[...nextauth]`. Los
+> resultados están en `docs/auditoria-integral-2026-12-31.md`. La tabla de abajo es la foto del 2026-08-11.
 
 Barrido **de lectura**, sin tocar código. Surge de corregir `CLAUDE.md` §9, que decía "los 11
 endpoints `/api/*`" como si fuera el tamaño actual de la API.
@@ -1024,6 +1040,10 @@ Eliminadas en esta sesión 4 entradas que auto-aprobaban operaciones de git:
 
 ## 7 — Roadmap próxima sesión — prioridades
 
+> **Al 2026-12-31:** los puntos 1, 2, 4 y 8 están hechos (A3 quedó aceptado, ver `CLAUDE.md` §9, A05). En el
+> 7, el motor usa 44 de los 55 trámites; los otros 11 no dependen de ninguna respuesta de Gina. Siguen
+> abiertos el 3 (decisión), el 5 (reserva real de prueba), el 6 y el 9a.
+
 **En este orden:**
 
 ### 1. Fixes de auditoría de seguridad pendientes (🟠 Alto)
@@ -1097,18 +1117,17 @@ De paso: el aviso del hook de diseño sobre easing de rebote (`cubic-bezier(0.34
 | `AIRTABLE_BASE_ID` | Eliminada — mismo motivo | — | — | ❌ Eliminada de `.env.local.example` |
 | `AIRTABLE_TABLE_NAME` | Eliminada — huérfana desde que leads migró a Supabase el 2026-07-12 | — | — | ❌ Eliminada de `.env.local.example` |
 | `AIRTABLE_COMUNIDAD_TABLE_NAME` | Eliminada — el puente de Comunidad que la usaba se retiró el 2026-07-16 | — | — | ❌ Eliminada de `.env.local.example` |
-| `GEMINI_API_KEY` | IA Gina (servidor only) | ✅ Verificar vigente | — | ✅ |
+| ~~`GEMINI_API_KEY`~~ | Eliminada — ningún código la lee (ADR-008, 2026-07-16). Si sigue en Vercel, se puede borrar | — | — | ❌ Eliminada de `.env.local.example` |
 | `INTERNAL_API_SECRET` | Auth endpoints admin + HMAC | ✅ Rotado y verificado HTTP 200 producción (R3 resuelto 2026-07-03) | ✅ Verificado | ✅ |
 | `RESEND_API_KEY` | Envío de emails | ✅ Configurada | — | ✅ |
 | `SILVANA_EMAIL` | Destino mails internos | ✅ Configurada | — | ✅ |
 | `CALCOM_WEBHOOK_SECRET` | Firma HMAC webhook Cal.com | ✅ Configurada (creada hace ~5 días) | — | ✅ |
 | `CRON_SECRET` | Auth cron Vercel | ✅ Configurada | — | ✅ |
-| `UPSTASH_REDIS_REST_URL` | Rate limiting — 7 endpoints, fail-closed | ✅ Configurada (sesión 2026-07-02) | — | ✅ (añadida al example 2026-08-01, A11 resuelto) |
-| `UPSTASH_REDIS_REST_TOKEN` | Rate limiting — 7 endpoints, fail-closed | ✅ Configurada (sesión 2026-07-02) | — | ✅ (añadida al example 2026-08-01, A11 resuelto) |
-| `NEXT_PUBLIC_SITE_URL` | URL pública del sitio — **entra en el allowlist de orígenes de todos los endpoints públicos** | ❌ No configurada | — | ✅ |
-| ↳ | 🔴 **Ver §5.19 antes de tocar S10.** Sin esta variable, `tulugarengalicia.com` recibe **403** en todo formulario. Cargarla y redeployar **ANTES** de apuntar el DNS | | | |
-| `AEMET_API_KEY` | Clima AEMET | ✅ Configurada | — | ✅ |
-| `SHEET_MARCADOR_ID` | Google Sheets El Marcador | ⚠️ Pendiente Silvana | — | ✅ |
+| `UPSTASH_REDIS_REST_URL` | Límites de uso y enlaces firmados de Comunidad. Qué pasa si falta o si Upstash se cae: `CLAUDE.md` §9, A11 | ✅ Configurada (sesión 2026-07-02) | — | ✅ (añadida al example 2026-08-01, A11 resuelto) |
+| `UPSTASH_REDIS_REST_TOKEN` | Ídem | ✅ Configurada (sesión 2026-07-02) | — | ✅ (añadida al example 2026-08-01, A11 resuelto) |
+| `NEXT_PUBLIC_SITE_URL` | URL pública del sitio, para los enlaces de los correos. Cargarla y redeployar **antes** de apuntar el DNS del dominio (S10) | ❌ No configurada | — | ✅ |
+| `AEMET_API_KEY` | Clima AEMET | ⚠️ Hay que renovarla: es de junio de 2026 y AEMET rechaza las claves antiguas desde el 15/10/2026. Las nuevas duran 3 meses (`docs/servicios-y-vencimientos.md`) | — | ✅ |
+| `SHEET_MARCADOR_ID` | Google Sheets El Marcador | ✅ Configurada (los contadores respondían el 2026-12-31) | — | ✅ |
 | ~~`NEXT_PUBLIC_BEHOLD_WIDGET_ID`~~ | ~~Feed Instagram~~ | **Obsoleta (2026-08-11)** — Behold.so se abandonó; hoy el feed es Graph API + Supabase. Cero referencias en código | — | — |
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Feed Instagram (Graph API vía Facebook Login) | ⚠️ En `.env.local`; sin verificar en Vercel | — | — |
 | `INSTAGRAM_EXPECTED_IG_USER_ID` | Fija la cuenta de IG esperada (IG-01, auditoría 2026-08-08) | ❌ Pendiente — cargar tras la primera conexión | — | — |
@@ -1116,7 +1135,7 @@ De paso: el aviso del hook de diseño sobre easing de rebote (`cubic-bezier(0.34
 | `DATABASE_URL` | BD (Fase 5 — no usar aún) | — | — | ✅ |
 | `STRIPE_SECRET_KEY` | Pagos (Fase 6) | — | — | ✅ |
 
-> ✅ `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` ya están en `.env.local.example` (A11 resuelto el 2026-08-01). Ojo con la descripción vieja "rate limiting Gina": son **7** los endpoints que dependen de ellas y todos son fail-closed, así que sin estas dos variables el cuestionario de Gina y el formulario de contacto responden 503.
+> Sin las dos variables de Upstash, Gina, los formularios y el login de `/admin` responden 503.
 
 ---
 
@@ -1124,23 +1143,22 @@ De paso: el aviso del hook de diseño sobre easing de rebote (`cubic-bezier(0.34
 
 ### Rutas API activas
 
-> ⚠️ **Esta tabla está incompleta: lista 10 rutas y el repo tiene 32** (medido el 2026-08-11 con
+> ⚠️ **Esta tabla está incompleta: lista 10 rutas y el repo tiene 33** (medido el 2026-12-31 con
 > `find app/api -name route.ts | wc -l`). Se conserva porque describe el propósito de las
 > troncales con un detalle que no está en otro lado, pero **no sirve como inventario**. Para la
-> lista completa con origen / rate limit / auth de las 21 que faltan acá, ver **§5.20**.
+> lista completa, ver **§5.20** y `CLAUDE.md` §9.
 
 | Ruta | Método | Auth | Propósito |
 |---|---|---|---|
-| `/api/gina` | POST | Rate limit Upstash (**60**/10min) + origin allowlist + firma HMAC del `leadId` (C1, `generateAdminToken`/`verifyAdminToken`) | IA Gina → Gemini, guarda lead en Supabase. Runtime Node (ya no edge, por `crypto` de Node) |
-| `/api/lead` | POST | Origin check | Guardar lead de FormularioDiagnostico |
+| `/api/gina` | POST | Mismo origen + 230 solicitudes cada 10 min por IP + topes por IP y por correo (`lib/seguridad/topes.ts`) + firma HMAC del `leadId` (C1) | Motor de reglas de Gina: valida cada respuesta en el servidor, guarda el lead en Supabase y envía el Plan Estratégico |
+| `/api/lead` | POST | Mismo origen + 10 solicitudes por hora por IP | Guardar lead de FormularioDiagnostico |
 | `/api/marcador` | GET | — | Lee Google Sheets → métricas El Marcador |
 | `/api/clima/[ciudad]` | GET | — | Clima por ciudad (AEMET) |
 | `/api/plan/[recordId]/pdf` | GET | `verifyAdminToken(recordId, token)` HMAC-SHA256 | Genera PDF personalizado |
 | `/api/admin/resumen-diario` | GET | `Authorization: Bearer CRON_SECRET` o `INTERNAL_API_SECRET` | Vercel Cron diario 07:00 UTC → mail Silvana |
 | `/api/admin/habilitar-agenda/[recordId]` | POST | Token HMAC en query param | Genera código agenda, mail al cliente |
 | `/api/admin/recordatorio-silvana` | GET | `Authorization: Bearer WORKER_API_SECRET` o `INTERNAL_API_SECRET` | Worker de Cloudflare, cada hora → recordatorio 1h antes |
-| `/api/admin/salud` | GET | `Authorization: Bearer WORKER_API_SECRET` o `INTERNAL_API_SECRET` | Worker de Cloudflare, cada hora → controla Supabase, Upstash, Instagram y el resumen diario |
-| `/api/admin/expirar-codigos` | GET | `Authorization: Bearer INTERNAL_API_SECRET` | Expira códigos >7 días |
+| `/api/admin/salud` | GET | `Authorization: Bearer WORKER_API_SECRET` o `INTERNAL_API_SECRET` | Worker de Cloudflare, cada hora → controla Supabase, Upstash, Instagram, el resumen diario y la clave de AEMET |
 | `/api/webhooks/calcom` | POST | HMAC-SHA256 `X-Cal-Signature-256` (`CALCOM_WEBHOOK_SECRET`) | Webhook Cal.com → actualiza Supabase + mail Silvana |
 
 ### Componentes clave
@@ -1187,8 +1205,23 @@ Leer **siempre** antes de crear o modificar cualquier componente visual. Paleta 
 Reglas completas en `CLAUDE.md` — no duplicar aquí.
 ## Estado técnico al cierre
 
-> Actualizado — sesión 2026-08-11. (El bloque anterior había quedado congelado en 2026-07-04,
-> con los "últimos 10 commits" de esa fecha y un working tree "pendiente de confirmar".)
+### Sesión 2026-12-31 a 2027-01-01 — auditoría integral
+
+| Control | Resultado |
+|---|---|
+| `tsc` · `eslint` · `build` | Sin errores |
+| `npx vitest run --project unit` | 294 de 294, en 27 archivos |
+| `npm audit --omit=dev` | 0 vulnerabilidades. Con las herramientas de desarrollo, 13 moderadas |
+| Accesibilidad (axe) | 0 problemas en 186 mediciones, en claro y en oscuro |
+
+- **Rama:** `fix/auditoria-integral`, integrada en `main`. Salió de `be17e4c`.
+- **Aviso `aemet` en la alarma:** el código está; para activarlo hay que volver a abrir `scripts\robot.cmd`.
+- **Archivos del usuario sin versionar, a propósito:** `public/images/pin_{coruna,lugo,pontevedra,santiago,vigo}.png`.
+- **Probado en local, con servicios simulados.** Falta comprobar en producción una reserva y un correo reales.
+- **Lo más urgente fuera del código:** la clave de AEMET (`docs/servicios-y-vencimientos.md`, "Pendientes").
+- Errores corregidos, decisiones pendientes y fallos menores: `docs/auditoria-integral-2026-12-31.md`.
+
+### Sesión 2026-08-11 (histórico)
 
 ### Commits de la sesión 2026-08-11
 

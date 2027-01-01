@@ -123,6 +123,49 @@ describe('sanearImagen — JPEG', () => {
     expect(resultado.extension).toBe('jpg')
   })
 
+  it('no copia lo que viene despues del final: otra foto con su propio GPS', () => {
+    // Lo que hacen muchos moviles: la foto principal y, pegada detras, una segunda completa.
+    const doble = new Uint8Array([...jpegConExif(), ...jpegConExif()])
+    const resultado = sanearImagen(doble)
+    if (!resultado.ok) throw new Error(`esperaba ok, recibi ${resultado.motivo}`)
+
+    expect(contiene(resultado.bytes, [0x45, 0x78, 0x69, 0x66])).toBe(false)
+    expect([...resultado.bytes.slice(-2)]).toEqual([0xff, 0xd9])
+    // Es exactamente la primera foto limpia, ni un byte mas.
+    expect(resultado.bytes).toEqual((sanearImagen(jpegConExif()) as { bytes: Uint8Array }).bytes)
+  })
+
+  it('en un JPEG progresivo conserva todos los barridos y borra lo que haya entre ellos', () => {
+    const sos = [0xff, 0xda, 0x00, 0x03, 0x01]
+    // FF00 es un dato y FFD0-FFD7 son reinicios: ninguno de los dos termina el barrido.
+    const barrido1 = [0x11, 0xff, 0x00, 0x22, 0xff, 0xd0, 0x33]
+    const barrido2 = [0x44, 0x55]
+    const resultado = sanearImagen(new Uint8Array([
+      0xff, 0xd8,
+      ...sos, ...barrido1,
+      ...segmentoJpeg(0xe1, [0x45, 0x78, 0x69, 0x66]),
+      ...segmentoJpeg(0xc4, [0x07]),
+      ...sos, ...barrido2,
+      0xff, 0xd9,
+    ]))
+    if (!resultado.ok) throw new Error(`esperaba ok, recibi ${resultado.motivo}`)
+
+    expect([...resultado.bytes]).toEqual([
+      0xff, 0xd8,
+      ...sos, ...barrido1,
+      ...segmentoJpeg(0xc4, [0x07]),
+      ...sos, ...barrido2,
+      0xff, 0xd9,
+    ])
+  })
+
+  it('acepta una foto a la que le falta el final: el navegador la dibuja igual', () => {
+    const entera = jpegConExif()
+    const resultado = sanearImagen(entera.slice(0, -2))
+    if (!resultado.ok) throw new Error(`esperaba ok, recibi ${resultado.motivo}`)
+    expect(contiene(resultado.bytes, [0x11, 0x22, 0x33])).toBe(true)
+  })
+
   it('rechaza un JPEG truncado en mitad de un segmento', () => {
     const roto = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x40, 0x01])
     expect(sanearImagen(roto)).toEqual({ ok: false, motivo: 'corrupto' })

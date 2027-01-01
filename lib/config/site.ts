@@ -9,6 +9,10 @@ export const SITE_NAME = "Tu Lugar en Galicia"
 // URL base del sitio en producción (sin barra final)
 export const SITE_URL = "https://tulugarengalicia.com"
 
+// Redes sociales
+export const INSTAGRAM_URL = "https://www.instagram.com/tulugarengalicia/"
+export const FACEBOOK_URL = "https://www.facebook.com/p/Tu-lugar-en-Galicia-100075983977059/"
+
 // Zona horaria del servicio — España peninsular
 export const TIMEZONE = 'Europe/Madrid'
 

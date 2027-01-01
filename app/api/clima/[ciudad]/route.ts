@@ -1,6 +1,5 @@
+import { unstable_cache } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-
-export const revalidate = 21600 // 6 horas
 
 const AEMET_CODIGOS: Record<string, string> = {
   'a-coruna':                 '15030',
@@ -12,6 +11,22 @@ const AEMET_CODIGOS: Record<string, string> = {
 
 const AEMET_BASE = 'https://opendata.aemet.es/opendata/api'
 
+/** Cada cuánto se pide una predicción nueva: lo que dice la tarjeta ("actualizado cada 6h"). */
+const REVALIDAR_S = 6 * 60 * 60
+
+/** Más vieja que esto, una predicción ya no describe el tiempo de hoy. */
+const VIDA_MAXIMA_MS = 24 * 60 * 60 * 1000
+
+/** Si AEMET no contesta en este tiempo se corta, en vez de dejar la tarjeta cargando. */
+const ESPERA_MAXIMA_MS = 8000
+
+/** El servidor corre en UTC y las predicciones de AEMET vienen en hora peninsular. */
+const HORA_DE_GALICIA = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Madrid',
+  dateStyle: 'short',
+  timeStyle: 'short',
+})
+
 interface ClimaPayload {
   ciudad: string
   temperatura: number | null
@@ -21,37 +36,24 @@ interface ClimaPayload {
   precipitacion: number | null
   viento: number | null
   humedad: number | null
-  actualizadoEn: string
+  actualizadoEn: string | null
 }
 
-/**
- * Último dato bueno por ciudad, para servir cuando AEMET falla.
- *
- * POR QUÉ: AEMET limita por cuota en su plan gratuito y responde 429. Cuando eso pasaba, la
- * tarjeta mostraba "Clima no disponible" — o sea, el visitante pagaba el rate limit de un
- * tercero con un hueco en la página. Y no es un caso raro: son 5 ciudades y basta con un pico
- * de visitas para cruzarlo.
- *
- * Un dato de hace unas horas es MUCHO mejor que ningún dato, y no engaña a nadie: la propia
- * tarjeta ya declara "actualizado cada 6h". El tope de 24 h es el límite de lo que sigue
- * siendo información: más viejo que eso ya no describe el tiempo de hoy y se prefiere el
- * hueco honesto.
- *
- * Es memoria del proceso, no Redis: no vale la pena atar un endpoint público y sin secretos a
- * una dependencia de infraestructura que hoy no tiene. En Vercel esto vive mientras la
- * instancia esté caliente, así que cubre el caso que importa —una racha de 429 seguidos— y
- * degrada solo, sin nada que mantener, cuando la instancia se recicla.
- */
-const ULTIMO_BUENO = new Map<string, ClimaPayload>()
-const VIDA_RESPALDO_MS = 24 * 60 * 60 * 1000
-
-interface PeriodoValor {
-  value: number | string
+interface Periodo {
   periodo: string
+}
+
+interface PeriodoValor extends Periodo {
+  value: number | string
 }
 
 interface EstadoCielo extends PeriodoValor {
   descripcion: string
+}
+
+/** AEMET mezcla en una misma lista el viento (trae `velocidad`) y la racha máxima (trae `value`). */
+interface Viento extends Periodo {
+  velocidad?: string[]
 }
 
 interface DiaPred {
@@ -60,10 +62,68 @@ interface DiaPred {
   estadoCielo?: EstadoCielo[]
   precipitacion?: PeriodoValor[]
   humedadRelativa?: PeriodoValor[]
-  vientoAndRachaMax?: unknown[]
+  vientoAndRachaMax?: Viento[]
 }
 
-function entradaMasCercana<T extends PeriodoValor>(arr: T[] | undefined, hora: number): T | null {
+interface Prediccion {
+  dias: DiaPred[]
+  pedidaEn: number
+}
+
+async function pedirJson(paso: string, url: string, headers?: HeadersInit): Promise<unknown> {
+  const res = await fetch(url, {
+    headers,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(ESPERA_MAXIMA_MS),
+  })
+  if (!res.ok) throw new Error(`AEMET ${paso} HTTP ${res.status}`)
+  return res.json()
+}
+
+/** AEMET contesta en dos pasos: primero la dirección de los datos, después los datos. */
+async function pedirPrediccion(codigo: string): Promise<Prediccion> {
+  const meta = (await pedirJson(
+    'meta',
+    `${AEMET_BASE}/prediccion/especifica/municipio/horaria/${codigo}`,
+    { api_key: process.env.AEMET_API_KEY ?? '' },
+  )) as { estado: number; datos?: string }
+
+  // AEMET avisa de sus errores (cuota, caída) con un 200 y el código adentro.
+  if (meta.estado !== 200 || !meta.datos) {
+    throw new Error(`AEMET estado inesperado: ${meta.estado}`)
+  }
+
+  const datos = (await pedirJson('datos', meta.datos)) as Array<{ prediccion?: { dia?: DiaPred[] } }>
+  const dias = datos[0]?.prediccion?.dia
+  // La temperatura es el único dato del que depende que la tarjeta se dibuje (ver ClimaActual.tsx).
+  if (!dias?.some((d) => d.temperatura?.length)) {
+    throw new Error('Estructura inesperada en la respuesta de AEMET')
+  }
+
+  return { dias, pedidaEn: Date.now() }
+}
+
+/**
+ * La misma predicción para todas las visitas durante 6 horas. AEMET limita por cuota, y sin esto
+ * cada visita a una página de ciudad le hacía dos pedidos.
+ *
+ * Se guarda la predicción ya comprobada, no cada `fetch`: la caché de `fetch` guarda cualquier 200,
+ * también los que traen un error adentro. El 31/12/2026 AEMET fallaba a ratos y las cinco ciudades
+ * se quedaban repitiendo el error guardado. Un error lanzado acá no se guarda, y si ya había una
+ * predicción buena, Next la sigue sirviendo mientras AEMET no conteste.
+ */
+const prediccionGuardada = unstable_cache(pedirPrediccion, ['clima-aemet'], {
+  revalidate: REVALIDAR_S,
+})
+
+async function leerPrediccion(codigo: string): Promise<Prediccion> {
+  const guardada = await prediccionGuardada(codigo)
+  // Next entrega la guardada aunque esté vencida, mientras pide otra. En una ciudad con pocas
+  // visitas puede ser de hace días: ahí se espera a la nueva.
+  return Date.now() - guardada.pedidaEn < VIDA_MAXIMA_MS ? guardada : pedirPrediccion(codigo)
+}
+
+function entradaMasCercana<T extends Periodo>(arr: T[] | undefined, hora: number): T | null {
   if (!Array.isArray(arr) || arr.length === 0) return null
   return arr.reduce((prev, curr) => {
     const prevDiff = Math.abs(parseInt(prev.periodo) - hora)
@@ -72,32 +132,12 @@ function entradaMasCercana<T extends PeriodoValor>(arr: T[] | undefined, hora: n
   }, arr[0])
 }
 
-function extraerViento(vientoArr: unknown[] | undefined): number | null {
-  if (!Array.isArray(vientoArr) || vientoArr.length === 0) return null
-  const entry = vientoArr[0] as Record<string, unknown>
-  if (entry == null) return null
-
-  // Resolve raw velocity from multiple possible AEMET structures
-  let rawVal: unknown = undefined
-
-  if (Array.isArray(entry.velocidad) && entry.velocidad.length > 0) {
-    // AEMET actual: velocidad: ["2"] — array of strings
-    // Fallback legacy: velocidad: [{value: "2"}] — array of objects
-    const first = entry.velocidad[0]
-    rawVal = typeof first === 'object' && first !== null
-      ? (first as Record<string, unknown>).value
-      : first
-  } else if (entry.velocidad !== undefined) {
-    // Direct value: {velocidad: "Calma"} or {velocidad: 10}
-    rawVal = entry.velocidad
-  } else if (entry.value !== undefined) {
-    // Flat structure: {value: 10, periodo: "HH"}
-    rawVal = entry.value
-  }
-
-  if (rawVal === undefined) return null
-  if (rawVal === 'Calma') return 0
-  const n = Number(rawVal)
+function extraerViento(lista: Viento[] | undefined, hora: number): number | null {
+  const entrada = entradaMasCercana(lista?.filter((v) => v.velocidad?.length), hora)
+  const velocidad = entrada?.velocidad?.[0]
+  if (velocidad === undefined) return null
+  if (velocidad === 'Calma') return 0
+  const n = Number(velocidad)
   return isNaN(n) ? null : n
 }
 
@@ -106,71 +146,24 @@ export async function GET(
   { params }: { params: Promise<{ ciudad: string }> },
 ) {
   const { ciudad } = await params
-  const codigo = AEMET_CODIGOS[ciudad]
+  const codigo = Object.hasOwn(AEMET_CODIGOS, ciudad) ? AEMET_CODIGOS[ciudad] : null
 
   if (!codigo) {
     return NextResponse.json({ error: 'Ciudad no soportada' }, { status: 404 })
   }
 
-  const apiKey = process.env.AEMET_API_KEY
-  if (!apiKey) {
+  if (!process.env.AEMET_API_KEY) {
     return NextResponse.json({ error: 'Clave de API no configurada' }, { status: 500 })
   }
 
   try {
-    // Paso 1: obtener la URL de datos de la AEMET
-    //
-    // `next: { revalidate }` NO es un detalle de rendimiento — es lo que hace que el clima se
-    // vea. Desde Next 15 `fetch` no cachea por defecto, así que sin esto cada visita a una
-    // página de ciudad disparaba DOS llamadas a AEMET (meta + datos), y en desarrollo cuatro,
-    // porque React monta el efecto dos veces. AEMET limita por cuota en su plan gratuito:
-    // pasado el límite responde con un estado distinto de 200, el `catch` de abajo devolvía
-    // nulls y la tarjeta mostraba "Clima no disponible" con la API aparentemente sana.
-    //
-    // Así se comportaba de forma intermitente y sin dejar rastro: una prueba suelta con curl
-    // pasaba, y la página fallaba. Se detectó midiendo el DOM real, no el endpoint (QA
-    // 2026-08-11); una verificación anterior había dado "5/5 en 200" justamente por probar el
-    // endpoint de a uno.
-    //
-    // Con la caché, N visitas en 6 horas se colapsan en una sola llamada a AEMET — que es
-    // exactamente la frecuencia que declara la propia tarjeta ("actualizado cada 6h").
-    const metaRes = await fetch(
-      `${AEMET_BASE}/prediccion/especifica/municipio/horaria/${codigo}`,
-      { headers: { 'api_key': apiKey }, next: { revalidate } },
-    )
+    const { dias, pedidaEn } = await leerPrediccion(codigo)
 
-    if (!metaRes.ok) {
-      throw new Error(`AEMET meta HTTP ${metaRes.status}`)
-    }
+    // 'sv-SE' escribe "2026-12-31 09:05", el mismo orden que usa AEMET en `fecha`.
+    const [fechaHoy, horaLocal] = HORA_DE_GALICIA.format(new Date()).split(' ')
+    const horaActual = parseInt(horaLocal, 10)
 
-    const meta = await metaRes.json() as { estado: number; datos?: string }
-
-    if (meta.estado !== 200 || !meta.datos) {
-      throw new Error(`AEMET estado inesperado: ${meta.estado}`)
-    }
-
-    // Paso 2: obtener los datos reales desde la URL devuelta. Se cachea igual que el paso 1:
-    // mientras la meta esté en caché, `meta.datos` es la misma URL, así que las dos entradas
-    // caducan juntas y no puede quedar una fresca apuntando a la otra vencida.
-    const datosRes = await fetch(meta.datos, { next: { revalidate } })
-
-    if (!datosRes.ok) {
-      throw new Error(`AEMET datos HTTP ${datosRes.status}`)
-    }
-
-    const rawData = await datosRes.json() as Array<{ prediccion?: { dia?: DiaPred[] } }>
-
-    const prediccion = rawData[0]?.prediccion
-    if (!prediccion?.dia?.length) {
-      throw new Error('Estructura inesperada en la respuesta de AEMET')
-    }
-
-    const ahora = new Date()
-    const horaActual = ahora.getHours()
-    const fechaHoy = ahora.toISOString().slice(0, 10)
-
-    const diaHoy: DiaPred =
-      prediccion.dia.find(d => d.fecha?.startsWith(fechaHoy)) ?? prediccion.dia[0]
+    const diaHoy: DiaPred = dias.find(d => d.fecha?.startsWith(fechaHoy)) ?? dias[0]
 
     const tempEntry    = entradaMasCercana(diaHoy.temperatura,    horaActual)
     const cieloEntry   = entradaMasCercana(diaHoy.estadoCielo,    horaActual)
@@ -191,77 +184,41 @@ export async function GET(
       tempMax,
       descripcion:   cieloEntry  ? (cieloEntry as EstadoCielo).descripcion      : null,
       precipitacion: precipEntry ? Number(precipEntry.value)                    : null,
-      viento:        extraerViento(diaHoy.vientoAndRachaMax),
+      viento:        extraerViento(diaHoy.vientoAndRachaMax, horaActual),
       humedad:       humedadEntry ? Number(humedadEntry.value)                  : null,
-      actualizadoEn: ahora.toISOString(),
+      actualizadoEn: new Date(pedidaEn).toISOString(),
     }
-
-    // Solo se guarda como respaldo si trae la temperatura: es el único campo del que depende
-    // que la tarjeta se dibuje (ver ClimaActual.tsx). Guardar una respuesta hueca convertiría
-    // el respaldo en una forma más lenta de no tener datos.
-    if (payload.temperatura != null) ULTIMO_BUENO.set(ciudad, payload)
 
     return NextResponse.json(payload, {
       headers: {
-        'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=43200',
+        // Media hora, para que la temperatura siga la hora del día. No le cuesta pedidos a AEMET:
+        // la predicción ya está guardada. `max-age=0` explícito porque `public` sin él deja que
+        // cada navegador decida cuánto la guarda.
+        'Cache-Control': 'public, max-age=0, s-maxage=1800',
       },
     })
   } catch (err) {
-    // El fallo era COMPLETAMENTE mudo: se devolvían nulls con un 200 y no quedaba registro de
-    // por qué. Desde afuera, "Clima no disponible" y "AEMET nos cortó por cuota" se veían
-    // idénticos. Se registra solo el motivo técnico y la ciudad, que es un slug público —
-    // ningún dato personal, según la regla A02 de CLAUDE.md.
+    // Solo el motivo técnico y la ciudad, que es un slug público (regla A02 de CLAUDE.md). Sin
+    // este registro, "Clima no disponible" y "AEMET nos cortó por cuota" se ven iguales.
     console.error(
       `[clima/${ciudad}] AEMET no devolvió datos — motivo: ${
         err instanceof Error ? err.message : 'desconocido'
       }, ts: ${new Date().toISOString()}`,
     )
 
-    const respaldo = ULTIMO_BUENO.get(ciudad)
-    if (respaldo && Date.now() - new Date(respaldo.actualizadoEn).getTime() < VIDA_RESPALDO_MS) {
-      return NextResponse.json(respaldo, {
-        status: 200,
-        headers: {
-          // `max-age=0` explícito además del s-maxage corto. Sin él, el navegador se queda con
-          // la respuesta degradada: `public` sin `max-age` habilita el cacheo heurístico del
-          // navegador, y ahí un solo 429 de AEMET fija el dato viejo en ESE visitante aunque
-          // el CDN ya se haya recuperado. El s-maxage sigue protegiendo a AEMET del tráfico.
-          'Cache-Control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=600',
-          // Deja el hecho a la vista de quien depure esto en producción sin tener que
-          // reconstruirlo desde los logs.
-          'X-Clima-Origen': 'respaldo',
-        },
-      })
+    const sinDatos: ClimaPayload = {
+      ciudad,
+      temperatura: null,
+      tempMin: null,
+      tempMax: null,
+      descripcion: null,
+      precipitacion: null,
+      viento: null,
+      humedad: null,
+      actualizadoEn: null,
     }
-
-    return NextResponse.json(
-      {
-        ciudad,
-        temperatura: null,
-        tempMin: null,
-        tempMax: null,
-        descripcion: null,
-        precipitacion: null,
-        viento: null,
-        humedad: null,
-        actualizadoEn: new Date().toISOString(),
-      },
-      {
-        status: 200,
-        headers: {
-          // `no-store`: una ausencia de datos NO se cachea en ninguna capa.
-          //
-          // Antes esta rama mandaba `public, s-maxage=300`, y ese `public` sin `max-age` deja
-          // que el navegador aplique cacheo heurístico. Consecuencia medida (QA 2026-08-11):
-          // tras un 429 de AEMET, /ciudades/santiago-de-compostela seguía mostrando "Clima no
-          // disponible" en el navegador mientras el mismo endpoint ya devolvía 25° por curl.
-          // O sea: el visitante quedaba atrapado en un fallo que ya no existía.
-          //
-          // Guardar un hueco no ahorra nada —la próxima petición es igual de barata— y
-          // convierte un fallo instantáneo de un tercero en uno persistente para una persona.
-          'Cache-Control': 'no-store',
-        },
-      },
-    )
+    // `no-store`: la falta de datos no se guarda en ninguna capa. Si se guardara, quien entró
+    // durante la caída seguiría viendo "Clima no disponible" con AEMET ya recuperada.
+    return NextResponse.json(sinDatos, { headers: { 'Cache-Control': 'no-store' } })
   }
 }

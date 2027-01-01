@@ -7,6 +7,8 @@
  *   RESEND_FROM_EMAIL    — dirección "from" (opcional; fallback: onboarding@resend.dev)
  */
 
+import { textoDeRespuesta } from '@/lib/gina/etiquetas'
+
 const FROM =
   process.env.RESEND_FROM_EMAIL ?? 'Tu Lugar en Galicia <onboarding@resend.dev>'
 
@@ -39,6 +41,11 @@ export function escapeHtml(input: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/** Una respuesta del lead lista para un mail: con las palabras del cuestionario y escapada. */
+export function respuestaHtml(fields: Record<string, unknown>, campo: string): string {
+  return escapeHtml(textoDeRespuesta(campo, fields[campo]))
 }
 
 interface EmailAttachment {
@@ -222,7 +229,7 @@ export function buildAgendaEmail(nombre: string, codigo: string): string {
                   Entrar a
                   <a href="${SITE_URL}/agenda"
                      style="color:#7A5F22;text-decoration:none;border-bottom:1px solid #7A5F22;">
-                    tulugarengalicia.com/agenda
+                    la página de tu cita
                   </a>
                 </li>
                 <li style="margin-bottom:8px;">
@@ -302,7 +309,7 @@ export function buildPlanEmail(nombre: string): string {
               <p style="margin:0 0 20px;">
                 Con todo lo que nos contaste armamos tu Plan Estratégico personalizado:
                 los trámites que te tocan, en el orden en que conviene hacerlos, según tu
-                situación concreta. Lo llevamos adjunto a este mail en PDF.
+                situación concreta. Lo encontrarás adjunto en PDF.
               </p>
               <p style="margin:0 0 28px;">
                 Cualquier duda que te surja al leerlo, puedes escribirnos directamente

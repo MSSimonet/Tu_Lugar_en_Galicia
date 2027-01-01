@@ -1,4 +1,5 @@
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
+import { borrarFotoDePerfil } from './fotos'
 import type { ComunidadPerfil, Actividad } from './types'
 
 export interface UpsertPerfilInput {
@@ -30,10 +31,14 @@ export async function upsertPerfilComunidad(input: UpsertPerfilInput): Promise<C
 
   if (errorLectura) throw new Error(`Supabase select: ${errorLectura.message}`)
 
+  const cambiaLaFoto = input.fotoUrl !== undefined && input.fotoUrl !== existente?.foto_url
+
   const fila = {
     email: emailLimpio,
     nombre: input.nombre,
     foto_url: input.fotoUrl ?? existente?.foto_url ?? null,
+    // La aprobación es de una foto, no de la persona: si la cambia, la nueva espera su revisión.
+    foto_aprobada: cambiaLaFoto ? false : (existente?.foto_aprobada ?? false),
     // Mismo criterio de "upsert silencioso" que el resto de la fila: un alta nueva sin
     // intersección no borra la ubicación que la persona ya había dado antes. Para quitarse
     // del mapa existe el borrado de perfil, que es explícito y borra todo.
@@ -61,6 +66,14 @@ export async function upsertPerfilComunidad(input: UpsertPerfilInput): Promise<C
     .single()
 
   if (error) throw new Error(`Supabase upsert: ${error.message}`)
+
+  if (cambiaLaFoto) {
+    // El perfil ya quedó guardado: que falle la limpieza de la foto vieja no lo invalida.
+    await borrarFotoDePerfil(emailLimpio, existente?.foto_url).catch(() => {
+      console.error(`[comunidad] no se pudo borrar la foto reemplazada — ts: ${new Date().toISOString()}`)
+    })
+  }
+
   return data as ComunidadPerfil
 }
 
@@ -116,13 +129,23 @@ export async function actualizarMostrarContacto(email: string, valor: boolean): 
  * Es un DELETE real, no un borrado lógico: la persona pidió desaparecer del mapa y una fila
  * marcada como "inactiva" seguiría siendo un dato personal almacenado sin base legal. No queda
  * nada que rehabilitar — si vuelve, se registra de nuevo.
+ *
+ * La foto se borra ANTES que la fila: es la fila la que dice cuál es el archivo, así que al revés
+ * un fallo a mitad de camino la dejaría publicada para siempre. En este orden alcanza con reintentar.
  */
 export async function borrarPerfil(email: string): Promise<void> {
   const supabase = getSupabaseServerClient()
-  const { error } = await supabase
-    .from('comunidad')
-    .delete()
-    .eq('email', email.trim().toLowerCase())
+  const emailLimpio = email.trim().toLowerCase()
 
+  const { data: perfil, error: errorLectura } = await supabase
+    .from('comunidad')
+    .select('foto_url')
+    .eq('email', emailLimpio)
+    .maybeSingle()
+  if (errorLectura) throw new Error(`Supabase select: ${errorLectura.message}`)
+
+  await borrarFotoDePerfil(emailLimpio, perfil?.foto_url)
+
+  const { error } = await supabase.from('comunidad').delete().eq('email', emailLimpio)
   if (error) throw new Error(`Supabase delete: ${error.message}`)
 }

@@ -23,7 +23,7 @@ Vercel  ──►  Next.js app
                 ├── páginas (SSR/SSG) ── SEO
                 └── /app/api/*  (backend)
                         ├── /lead  → Supabase          (Fase 1, migrado desde Airtable el 2026-07-12)
-                        └── /gina  → API de Gemini     (Fase 4)
+                        └── /gina  → motor de reglas propio, sin IA (ADR-008)
 Cloudflare Worker (cron 15 días) → precios → la web los lee   (Fase 3)
 ```
 
@@ -90,6 +90,8 @@ Cron Trigger cada 15 días. Vercel sirve la app.
 **Consecuencia:** el scraping pesado no consume recursos de Vercel.
 
 ### ADR-004 — La clave de la API de Gemini vive solo en el servidor
+**Status:** sin efecto desde el 2026-07-16 — Gina no usa ninguna IA (ver ADR-008).
+
 **Contexto:** Gina usa la API de Gemini.
 **Decisión:** las llamadas se hacen desde `/app/api/gina` (servidor). La clave está en variables
 de entorno de Vercel, nunca en el cliente ni en el repo.
@@ -257,6 +259,9 @@ previa con Vercel o Cloudflare. Ejecutá cada sección en orden.
 
 > Requisito previo: el dominio (por ejemplo `tulugarengalicia.com`) ya está registrado y apuntado
 > a Cloudflare (sus nameservers son los activos).
+>
+> **Antes de tocar el DNS:** cargar `NEXT_PUBLIC_SITE_URL=https://tulugarengalicia.com` en Vercel y
+> volver a desplegar. Sin eso, los enlaces de los correos siguen apuntando a la dirección de Vercel.
 
 **En Vercel:**
 
@@ -274,15 +279,17 @@ previa con Vercel o Cloudflare. Ejecutá cada sección en orden.
 6. Agregar los dos registros que Vercel indicó en el paso 3:
    - Tipo **A**, nombre `@` (o el dominio raíz), valor `76.76.21.21`
    - Tipo **CNAME**, nombre `www`, valor `cname.vercel-dns.com`
-7. **Importante:** durante la verificación inicial, dejar el proxy de Cloudflare **desactivado
-   (nube gris / "DNS only")** en ambos registros. Si está activo (nube naranja), Vercel no puede
-   verificar la propiedad del dominio.
+7. **Importante:** dejar el proxy de Cloudflare **desactivado (nube gris / "DNS only")** en ambos
+   registros, y **no activarlo después**. Con la nube naranja, Vercel ve la dirección de Cloudflare en
+   vez de la de cada visitante. Los límites de uso cuentan por dirección, así que todos compartirían el
+   mismo cupo y los formularios, Gina y el login de `/admin` empezarían a rechazar a gente real.
+   Vercel ya da CDN, HTTPS y protección DDoS.
 8. Volver a Vercel → Settings → Domains y esperar a que aparezca el estado **"Valid
    Configuration"** junto al dominio (puede tardar hasta 10 minutos).
-9. Una vez que Vercel confirma el dominio, volver a Cloudflare y activar el proxy (nube naranja)
-   en los dos registros. Esto habilita el CDN y la protección DDoS de Cloudflare.
+9. Comprobar que la nube sigue gris en los dos registros. Si algún día hace falta el proxy, antes hay
+   que cambiar cómo se identifica a cada visitante: está explicado en `lib/utils/ip.ts`.
 
-**Configurar SSL:**
+**Configurar SSL** (solo tiene efecto con el proxy activado; con la nube gris, el certificado es el de Vercel):
 
 10. En Cloudflare → **SSL/TLS** → **Overview**: seleccionar el modo **"Full (strict)"**.
     - Vercel provee automáticamente un certificado Let's Encrypt válido para tu dominio.
@@ -300,8 +307,7 @@ previa con Vercel o Cloudflare. Ejecutá cada sección en orden.
 
 ### C) Configuración recomendada en Cloudflare
 
-Una vez que el dominio funciona correctamente, aplicar estas configuraciones en el panel de
-Cloudflare:
+Solo tienen efecto con el proxy activado, que hoy **no** se usa (ver el paso 7):
 
 **Speed → Optimization:**
 - **Auto Minify:** desactivar para JavaScript, CSS y HTML. Next.js ya minifica todo en el build;

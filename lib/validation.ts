@@ -105,4 +105,18 @@ export const VALID_COMO_NOS_CONOCISTE = [
   'otro',
 ] as const
 
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+/** Tope de los campos de texto corto: alcanza de sobra para un nombre, un país o una profesión. */
+export const MAX_TEXTO = 200
+
+/** Tope de los mensajes libres. */
+export const MAX_MENSAJE = 2000
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/**
+ * El largo se mira ANTES del regex a propósito: probarlo contra miles de puntos seguidos tarda
+ * segundos de CPU, y con una sola petición alcanzaría para dejar ocupado al servidor.
+ */
+export function esEmailValido(valor: string): boolean {
+  return valor.length <= MAX_TEXTO && EMAIL_REGEX.test(valor)
+}

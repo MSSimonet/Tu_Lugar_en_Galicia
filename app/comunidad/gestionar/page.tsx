@@ -23,7 +23,7 @@ export default function GestionarPage() {
     >
       <div className="mx-auto max-w-2xl">
         <div className="mb-[var(--space-4)]">
-          <Eyebrow>Formando comunidad</Eyebrow>
+          <Eyebrow tone="hero">Formando comunidad</Eyebrow>
         </div>
 
         <h1

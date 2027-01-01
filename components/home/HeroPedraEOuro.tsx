@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { Pause, Play } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/lib/motion/useReducedMotion'
 import { useVideoPauseToggle } from '@/lib/hooks/useVideoPauseToggle'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Button } from '@/components/ui/Button'

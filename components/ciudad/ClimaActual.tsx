@@ -14,17 +14,23 @@ interface ClimaData {
 
 type Estado = 'cargando' | 'ok' | 'error'
 
+/**
+ * AEMET junta el cielo y la lluvia en una sola frase ("Cubierto con tormenta y lluvia escasa"), así
+ * que el orden importa: gana lo que más cambia los planes.
+ */
+const EMOJIS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/tormenta/, '⛈️'],
+  [/nieve/, '❄️'],
+  [/lluvia/, '🌧️'],
+  [/niebla|bruma|calima/, '🌫️'],
+  [/cubierto|muy nuboso/, '☁️'],
+  [/nub/, '⛅'],
+  [/despejado/, '☀️'],
+]
+
 function emojiClima(descripcion: string | null): string {
-  if (!descripcion) return '🌡️'
-  const d = descripcion.toLowerCase()
-  if (d.includes('despejado') || d.includes('soleado')) return '☀️'
-  if (d.includes('nube') || d.includes('nublado')) return '⛅'
-  if (d.includes('cubierto')) return '☁️'
-  if (d.includes('lluvia') || d.includes('lluvioso') || d.includes('chubasco')) return '🌧️'
-  if (d.includes('tormenta')) return '⛈️'
-  if (d.includes('niebla') || d.includes('bruma')) return '🌫️'
-  if (d.includes('nieve')) return '❄️'
-  return '🌡️'
+  const d = descripcion?.toLowerCase() ?? ''
+  return EMOJIS.find(([patron]) => patron.test(d))?.[1] ?? '🌡️'
 }
 
 export function ClimaActual({ slug }: { slug: string }) {
@@ -53,7 +59,7 @@ export function ClimaActual({ slug }: { slug: string }) {
 
   if (estado === 'cargando') {
     return (
-      <div className="rounded-2xl bg-[var(--dz-papel)] p-5 space-y-3 animate-pulse" aria-hidden="true">
+      <div className="rounded-2xl border border-[var(--dz-borde)] bg-[var(--dz-papel)] p-5 space-y-3 animate-pulse" aria-hidden="true">
         <div className="h-10 w-24 rounded-lg bg-[var(--dz-borde)]" />
         <div className="h-4 w-32 rounded bg-[var(--dz-borde)]" />
         <div className="flex gap-2">
@@ -69,7 +75,7 @@ export function ClimaActual({ slug }: { slug: string }) {
   if (estado === 'error' || data?.temperatura == null) {
     return (
       <div
-        className="rounded-2xl bg-[var(--dz-papel)] p-5 flex items-center justify-center min-h-[120px]"
+        className="rounded-2xl border border-[var(--dz-borde)] bg-[var(--dz-papel)] p-5 flex items-center justify-center min-h-[120px]"
         role="status"
       >
         <p className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-xs)] [color:var(--dz-muted)]">
@@ -84,16 +90,15 @@ export function ClimaActual({ slug }: { slug: string }) {
 
   return (
     <div
-      className="rounded-2xl bg-[var(--dz-papel)] p-5 space-y-4"
-      aria-label={`Clima actual: ${temperatura}°C, ${descripcion ?? ''}. Mínima ${tempMin ?? '—'}°, máxima ${tempMax ?? '—'}°`}
+      className="rounded-2xl border border-[var(--dz-borde)] bg-[var(--dz-papel)] p-5 space-y-4"
+      role="group"
+      aria-label="Clima actual"
     >
       {/* Temperatura principal + emoji */}
       <div className="flex items-start justify-between">
         <div>
-          <span
-            className="font-[family-name:var(--font-cormorant)] text-[3rem] leading-none font-semibold [color:var(--dz-ink)]"
-            aria-hidden="true"
-          >
+          {/* lining-nums: las cifras normales de Cormorant hacen que "10" se lea "IO". */}
+          <span className="font-[family-name:var(--font-cormorant)] text-[3rem] leading-none font-semibold lining-nums [color:var(--dz-ink)]">
             {temperatura}°
           </span>
           {descripcion && (
@@ -128,17 +133,17 @@ export function ClimaActual({ slug }: { slug: string }) {
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {precipitacion != null && (
               <span className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-xs)] [color:var(--dz-muted)] flex items-center gap-1">
-                <span aria-hidden="true">💧</span> {precipitacion} mm
+                <span aria-hidden="true">💧</span><span className="sr-only">Lluvia:</span> {precipitacion} mm
               </span>
             )}
             {viento != null && (
               <span className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-xs)] [color:var(--dz-muted)] flex items-center gap-1">
-                <span aria-hidden="true">💨</span> {viento} km/h
+                <span aria-hidden="true">💨</span><span className="sr-only">Viento:</span> {viento} km/h
               </span>
             )}
             {humedad != null && (
               <span className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-xs)] [color:var(--dz-muted)] flex items-center gap-1">
-                <span aria-hidden="true">💦</span> {humedad}%
+                <span aria-hidden="true">💦</span><span className="sr-only">Humedad:</span> {humedad}%
               </span>
             )}
           </div>
@@ -146,7 +151,7 @@ export function ClimaActual({ slug }: { slug: string }) {
       )}
 
       {/* Footer */}
-      <p className="font-[family-name:var(--font-dz-ui)] [color:var(--dz-muted)] leading-none" style={{ fontSize: '10px' }}>
+      <p className="font-[family-name:var(--font-dz-ui)] [color:var(--dz-muted)] leading-none" style={{ fontSize: '12px' }}>
         AEMET · actualizado cada 6h
       </p>
     </div>

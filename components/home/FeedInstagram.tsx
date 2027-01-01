@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { INSTAGRAM_URL } from '@/lib/config/site';
 import { getUltimosPosts } from '@/lib/instagram/posts';
 
 // Server Component async: necesita leer el token de Instagram desde Supabase, así que no
@@ -122,7 +123,7 @@ export async function FeedInstagram() {
           className="mb-[var(--space-12)] flex items-center justify-center gap-[var(--space-3)]"
         >
           <a
-            href="https://instagram.com/tulugarengalicia"
+            href={INSTAGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Abrir @tulugarengalicia en Instagram"
@@ -145,7 +146,7 @@ export async function FeedInstagram() {
             </svg>
           </a>
           <a
-            href="https://instagram.com/tulugarengalicia"
+            href={INSTAGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
             style={{ fontFamily: 'var(--font-dz-display)', fontWeight: 'var(--dz-weight-h2)', color: 'var(--dz-ink)', fontSize: 'var(--dz-text-h2)', lineHeight: 'var(--dz-leading-h2)' }}

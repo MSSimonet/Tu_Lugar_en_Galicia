@@ -30,7 +30,7 @@ export function DeleteLeadButton({ leadId }: Props) {
         disabled={loading}
         style={{
           padding: '4px 12px', borderRadius: '4px', border: '1px solid var(--color-estado-error)',
-          background: 'transparent', color: 'var(--color-estado-error)',
+          background: 'var(--color-estado-error-bg)', color: 'var(--color-estado-error)',
           fontFamily: 'var(--font-ui)', fontSize: '12px', fontWeight: 500,
           cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.6 : 1, whiteSpace: 'nowrap',
         }}

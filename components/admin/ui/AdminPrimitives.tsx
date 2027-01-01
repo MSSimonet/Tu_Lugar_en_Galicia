@@ -15,7 +15,7 @@ import Link from 'next/link'
 export const CALIFICACION_STYLE: Record<string, { bg: string; color: string; label: string }> = {
   potencial:        { bg: 'var(--color-estado-ok-bg)', color: 'var(--color-estado-ok)', label: 'Potencial alto' },
   'potencial-alto': { bg: 'var(--color-estado-ok-bg)', color: 'var(--color-estado-ok)', label: 'Potencial alto' },
-  'en-desarrollo':  { bg: 'var(--color-estado-alerta-bg)', color: 'var(--color-laton-text)', label: 'En desarrollo' },
+  'en-desarrollo':  { bg: 'var(--color-estado-alerta-bg)', color: 'var(--color-laton-oscuro)', label: 'En desarrollo' },
   bajo:             { bg: 'var(--color-estado-error-bg)', color: 'var(--color-estado-error)', label: 'Bajo' },
   'no-califica':    { bg: 'var(--color-estado-error-bg)', color: 'var(--color-estado-error)', label: 'No califica' },
 }
@@ -46,13 +46,13 @@ export function Badge({ text, bg, color }: { text: string; bg: string; color: st
 export function FieldRow({ label, value }: { label: string; value: string }) {
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: '200px 1fr', gap: '8px',
+      display: 'grid', gridTemplateColumns: 'min(200px, 38%) 1fr', gap: '8px',
       padding: '8px 0', borderBottom: '1px solid var(--color-arena)',
     }}>
       <span style={{ fontSize: '13px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)' }}>
         {label}
       </span>
-      <span style={{ fontSize: '14px', color: 'var(--color-granito)', fontFamily: 'var(--font-ui)', fontWeight: value === '—' ? 400 : 500 }}>
+      <span style={{ fontSize: '14px', color: 'var(--color-granito)', fontFamily: 'var(--font-ui)', fontWeight: value === '—' ? 400 : 500, overflowWrap: 'anywhere' }}>
         {value}
       </span>
     </div>
@@ -124,10 +124,11 @@ function AdminNav({ activo }: { activo: SeccionAdmin }) {
         <Link
           key={link.seccion}
           href={link.href}
+          aria-current={link.seccion === activo ? 'page' : undefined}
           style={{
             fontSize: '13px', fontFamily: 'var(--font-ui)', fontWeight: 500,
             textDecoration: 'none',
-            color: link.seccion === activo ? 'var(--color-blanco)' : 'var(--color-laton-claro)',
+            color: link.seccion === activo ? 'var(--color-header-active)' : 'var(--color-laton-claro)',
             borderBottom: link.seccion === activo ? '2px solid var(--color-laton-claro)' : '2px solid transparent',
             paddingBottom: '4px',
           }}
@@ -139,10 +140,14 @@ function AdminNav({ activo }: { activo: SeccionAdmin }) {
   )
 }
 
-/** Cabecera oscura, igual look que admin/lead pero sin datos de un lead puntual. */
+/**
+ * Cabecera oscura, igual look que admin/lead pero sin datos de un lead puntual. Va con los tokens
+ * fijos del header: --color-granito y --color-blanco se invierten en modo oscuro, y el dorado
+ * quedaba sobre un fondo claro (2,1:1).
+ */
 export function AdminHeader({ title, subtitle, activo }: { title: string; subtitle?: string; activo?: SeccionAdmin }) {
   return (
-    <header style={{ background: 'var(--color-granito)', padding: '0' }}>
+    <header style={{ background: 'var(--color-header-bg)', padding: '0' }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 24px 28px' }}>
         <p style={{
           fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase',
@@ -151,7 +156,7 @@ export function AdminHeader({ title, subtitle, activo }: { title: string; subtit
           Tu Lugar en Galicia — Admin
         </p>
         <h1 style={{
-          fontSize: '28px', color: 'var(--color-blanco)', fontFamily: 'var(--font-titular)',
+          fontSize: '28px', color: 'var(--color-header-active)', fontFamily: 'var(--font-titular)',
           fontWeight: 400, marginBottom: subtitle ? '6px' : 0, lineHeight: 1.2,
         }}>
           {title}
@@ -167,7 +172,14 @@ export function AdminHeader({ title, subtitle, activo }: { title: string; subtit
   )
 }
 
-export function ErrorPage({ mensaje }: { mensaje: string }) {
+interface ErrorPageProps {
+  mensaje: string
+  titulo?: string
+  /** Qué hacer ahora: enlaces o botones, debajo del mensaje. */
+  children?: React.ReactNode
+}
+
+export function ErrorPage({ mensaje, titulo = 'Acceso no disponible', children }: ErrorPageProps) {
   return (
     <main style={{
       minHeight: '100vh', display: 'flex', alignItems: 'center',
@@ -188,13 +200,22 @@ export function ErrorPage({ mensaje }: { mensaje: string }) {
           fontSize: '22px', color: 'var(--color-granito)', fontFamily: 'var(--font-titular)',
           fontWeight: 400, marginBottom: '12px',
         }}>
-          Acceso no disponible
+          {titulo}
         </h1>
         <p style={{ fontSize: '14px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)', margin: 0 }}>
           {mensaje}
         </p>
+        {children && <div style={{ marginTop: '20px' }}>{children}</div>}
       </div>
     </main>
+  )
+}
+
+export function EnlaceAlPanel() {
+  return (
+    <a href="/admin/dashboard" style={{ fontSize: '14px', color: 'var(--color-laton-text)', fontFamily: 'var(--font-ui)' }}>
+      Volver al panel
+    </a>
   )
 }
 

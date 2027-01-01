@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { gsap, useGSAP, MotionPathPlugin } from "@/lib/gsap";
 import { construirTrayectoria, type Banda, type TrayectoriaKind } from "@/lib/gsap/trayectorias";
 import {

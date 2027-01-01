@@ -16,9 +16,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { isValidUuid } from '@/lib/utils/validation'
-import { leerSesionGestion, cerrarSesionGestion } from '@/lib/comunidad/gestion'
+import { leerSesionGestion, cerrarSesionGestion, type ResultadoSesion } from '@/lib/comunidad/gestion'
 import { actualizarMostrarContacto, borrarPerfil } from '@/lib/comunidad/perfil'
 
 const ratelimit =
@@ -31,21 +32,14 @@ const ratelimit =
       })
     : null
 
-const MENSAJES: Record<'invalido' | 'expirado', string> = {
+const MENSAJES: Record<Extract<ResultadoSesion, { ok: false }>['motivo'], string> = {
   invalido: 'Este enlace no es válido. Pide uno nuevo desde la página de gestión.',
   expirado: 'Este enlace caducó — vale una hora. Pide uno nuevo y lo tendrás en tu correo.',
+  'no-disponible': 'No pudimos comprobar el enlace ahora mismo. Espera un minuto y vuelve a intentarlo.',
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -87,7 +81,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const sesion = await leerSesionGestion(id, token)
   if (!sesion.ok) {
-    return NextResponse.json({ error: MENSAJES[sesion.motivo] }, { status: 400 })
+    const status = sesion.motivo === 'no-disponible' ? 503 : 400
+    return NextResponse.json({ error: MENSAJES[sesion.motivo] }, { status })
   }
 
   try {

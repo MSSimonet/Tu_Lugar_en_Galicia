@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent,
+  DndContext, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core'
 import { KanbanColumn } from '@/components/admin/kanban/KanbanColumn'
 import { NuevaEtapaForm } from '@/components/admin/kanban/NuevaEtapaForm'
@@ -62,9 +62,11 @@ export function KanbanBoard({ etapasIniciales, leadsIniciales }: Props) {
 
   // activationConstraint evita que un simple click dispare un drag: solo arranca
   // el gesto de arrastre si el puntero se mueve más de 8px antes de soltar, dejando
-  // el click limpio para la navegación en KanbanCard.
+  // el click limpio para la navegación en KanbanCard. Con el dedo hay que mantener pulsado:
+  // si no, tocar una tarjeta para desplazar la lista la arrastraba.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   )
 
   async function handleDragEnd(event: DragEndEvent) {

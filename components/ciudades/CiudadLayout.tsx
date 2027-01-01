@@ -4,7 +4,8 @@ import { useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Pause, Play } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/lib/motion/useReducedMotion'
 import { FAQAccordionPedraEOuro } from '@/components/ciudades/FAQAccordionPedraEOuro'
 import { ClimaActual } from '@/components/ciudad/ClimaActual'
 import { VistaEnVivo } from '@/components/ciudad/VistaEnVivo'
@@ -138,7 +139,7 @@ export function CiudadLayout({
               height: '40px',
               background: 'rgba(0,0,0,0.45)',
               border: '1px solid rgba(255,255,255,0.25)',
-              color: 'var(--dz-hero-text)',
+              color: 'var(--dz-hero-inicio-text)', // crema fijo: --dz-hero-text es casi negro en claro
               cursor: 'pointer',
             }}
           >
@@ -197,146 +198,151 @@ export function CiudadLayout({
       </section>
 
       {/* ── CUERPO ── */}
-      <div className="px-6 md:px-8 py-7 space-y-5 max-w-7xl mx-auto w-full" style={{ backgroundColor: 'var(--dz-luz)' }}>
+      <div style={{ backgroundColor: 'var(--dz-luz)' }}>
+        <div className="px-6 md:px-8 py-7 space-y-5 max-w-7xl mx-auto w-full">
 
-        {/* Fila 1: Descripción + Clima */}
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-[1fr_260px] gap-5"
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-        >
-          {/* Descripción larga */}
-          <div className="p-6" style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}>
-            <h2
-              className="text-[10px] tracking-widest uppercase mb-4"
-              style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
-            >
-              La ciudad
-            </h2>
-            <p className="text-sm leading-[1.75] mb-4" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
-              {descripcionLarga}
-            </p>
-            <p className="text-sm leading-[1.75]" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
-              {descripcionLarga2}
-            </p>
-          </div>
-
-          {/* Clima */}
-          <div>
-            <ClimaActual slug={slug} />
-          </div>
-        </motion.div>
-
-        {/* Fila 2: Barrios / Alquileres / Video */}
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-3 gap-5"
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-        >
-
-          {/* Barrios más buscados */}
+          {/* Fila 1: Descripción + Clima */}
           <motion.div
-            className="p-5"
-            whileHover={{ y: -4, boxShadow: 'var(--dz-shadow-md)' }}
-            style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)' }}
+            className="grid grid-cols-1 md:grid-cols-[1fr_260px] gap-5"
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
           >
-            <h2
-              className="text-[10px] tracking-widest uppercase mb-4"
-              style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
-            >
-              Los barrios más buscados
-            </h2>
-            <ul className="space-y-0 divide-y" style={{ borderColor: 'var(--dz-borde)' }}>
-              {barrios.map((b, i) => (
-                <li key={i} className="py-3 first:pt-0 last:pb-0">
-                  <p className="font-semibold text-sm mb-0.5" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
-                    {b.nombre}
-                  </p>
-                  <p className="text-xs leading-snug" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
-                    {b.descripcion}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            {/* Descripción larga */}
+            <div className="p-6" style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}>
+              <h2
+                className="text-[12px] tracking-widest uppercase mb-4"
+                style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
+              >
+                La ciudad
+              </h2>
+              <p className="text-sm leading-[1.75] mb-4" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
+                {descripcionLarga}
+              </p>
+              <p className="text-sm leading-[1.75]" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
+                {descripcionLarga2}
+              </p>
+            </div>
+
+            {/* Clima */}
+            <div>
+              <ClimaActual slug={slug} />
+            </div>
           </motion.div>
 
-          {/* Alquileres orientativos */}
+          {/* Fila 2: Barrios / Alquileres / Video */}
           <motion.div
-            className="p-5"
-            whileHover={{ y: -4, boxShadow: 'var(--dz-shadow-md)' }}
-            style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)' }}
+            className={`grid grid-cols-1 gap-5 ${MOSTRAR_VISTA_EN_VIVO ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
           >
-            <h2
-              className="text-[10px] tracking-widest uppercase mb-4"
-              style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
+
+            {/* Barrios más buscados */}
+            <motion.div
+              className="p-5"
+              whileHover={{ y: -4, boxShadow: 'var(--dz-shadow-md)' }}
+              style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}
             >
-              Alquileres orientativos · 2025
-            </h2>
-            <ul className="space-y-2">
-              {alquileres.map((a, i) => (
-                <li
-                  key={i}
-                  className="flex justify-between items-center px-3 py-2"
-                  style={{ backgroundColor: 'var(--dz-luz)', borderRadius: '8px' }}
-                >
-                  <span className="text-xs" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
-                    {a.habitaciones}
-                  </span>
-                  <span className="text-xs font-semibold" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
-                    {a.rango}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 leading-snug" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)', fontSize: '10px' }}>
-              Orientativos. Varían según barrio y estado del inmueble.
-            </p>
+              <h2
+                className="text-[12px] tracking-widest uppercase mb-4"
+                style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
+              >
+                Los barrios más buscados
+              </h2>
+              <ul className="divide-y">
+                {barrios.map((b, i) => (
+                  <li key={i} className="py-3 first:pt-0 last:pb-0" style={{ borderColor: 'var(--dz-borde)' }}>
+                    <p className="font-semibold text-sm mb-0.5" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
+                      {b.nombre}
+                    </p>
+                    <p className="text-xs leading-snug" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
+                      {b.descripcion}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+
+            {/* Alquileres orientativos */}
+            <motion.div
+              className="p-5"
+              whileHover={{ y: -4, boxShadow: 'var(--dz-shadow-md)' }}
+              style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}
+            >
+              <h2
+                className="text-[12px] tracking-widest uppercase mb-4"
+                style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
+              >
+                Alquileres orientativos · 2025
+              </h2>
+              <ul className="space-y-2">
+                {alquileres.map((a, i) => (
+                  <li
+                    key={i}
+                    className="flex justify-between items-center px-3 py-2"
+                    style={{ backgroundColor: 'var(--dz-luz)', borderRadius: '8px' }}
+                  >
+                    <span className="text-xs" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}>
+                      {a.habitaciones}
+                    </span>
+                    <span className="text-xs font-semibold" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}>
+                      {a.rango}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 leading-snug" style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)', fontSize: '12px' }}>
+                Orientativos. Varían según barrio y estado del inmueble.
+              </p>
+            </motion.div>
+
+            {/* Cámara en vivo — oculta tras MOSTRAR_VISTA_EN_VIVO (lib/config/site.ts).
+                El componente queda intacto; solo no se monta. */}
+            {MOSTRAR_VISTA_EN_VIVO && (
+              <VistaEnVivo
+                lat={vistaEnVivo.lat}
+                lon={vistaEnVivo.lon}
+                nombreCiudad={nombre}
+                descripcionUbicacion={vistaEnVivo.descripcionUbicacion}
+              />
+            )}
           </motion.div>
 
-          {/* Cámara en vivo — oculta tras MOSTRAR_VISTA_EN_VIVO (lib/config/site.ts).
-              El componente queda intacto; solo no se monta. */}
-          {MOSTRAR_VISTA_EN_VIVO && (
-            <VistaEnVivo
-              lat={vistaEnVivo.lat}
-              lon={vistaEnVivo.lon}
-              nombreCiudad={nombre}
-              descripcionUbicacion={vistaEnVivo.descripcionUbicacion}
-            />
-          )}
-        </motion.div>
-
-        {/* Fila 3: FAQ ancho completo */}
-        <motion.div
-          className="p-6"
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}
-        >
-          <h2
-            className="mb-5"
-            style={{ fontFamily: 'var(--font-dz-display)', fontWeight: 'var(--dz-weight-h2)', color: 'var(--dz-ink)', fontSize: 'var(--dz-text-h2)', lineHeight: 'var(--dz-leading-h2)' }}
+          {/* Fila 3: FAQ ancho completo */}
+          <motion.div
+            className="p-6"
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            style={{ backgroundColor: 'var(--dz-papel)', borderRadius: 'var(--dz-radius-card)', border: '1px solid var(--dz-borde)' }}
           >
-            Preguntas frecuentes sobre {nombre}
-          </h2>
-          <FAQAccordionPedraEOuro faqs={faqsMapped} />
-        </motion.div>
+            <h2
+              className="mb-5"
+              style={{ fontFamily: 'var(--font-dz-display)', fontWeight: 'var(--dz-weight-h2)', color: 'var(--dz-ink)', fontSize: 'var(--dz-text-h2)', lineHeight: 'var(--dz-leading-h2)' }}
+            >
+              Preguntas frecuentes sobre {nombre}
+            </h2>
+            <FAQAccordionPedraEOuro faqs={faqsMapped} />
+          </motion.div>
 
+        </div>
       </div>
 
       {/* ── OTRAS CIUDADES ── */}
       {(() => {
         const otras = TODAS_LAS_CIUDADES.filter(c => c.slug !== slug)
         return (
-          <section className="px-6 md:px-8 py-[var(--dz-section-y)]" style={{ backgroundColor: 'var(--dz-papel)' }}>
+          // overflowX: las tarjetas esperan desplazadas (useSlideInCards) y, sin recortarlas, ensanchaban
+          // la página entera: en el móvil se abría encogida y se movía de lado. "clip" y no "hidden"
+          // por lo mismo que en CarruselCiudades.
+          <section className="px-6 md:px-8 py-[var(--dz-section-y)]" style={{ backgroundColor: 'var(--dz-papel)', overflowX: 'clip' }}>
             <div className="max-w-7xl mx-auto">
               <h2
-                className="text-[10px] tracking-widest uppercase mb-5"
+                className="text-[12px] tracking-widest uppercase mb-5"
                 style={{ fontFamily: 'var(--font-dz-ui)', fontWeight: 700, color: 'var(--dz-accent-text)' }}
               >
                 Otras ciudades
@@ -353,7 +359,7 @@ export function CiudadLayout({
                   >
                     <Image
                       src={ciudad.imagen}
-                      alt={ciudad.nombre}
+                      alt=""
                       fill
                       className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                       sizes="(max-width: 768px) 50vw, 25vw"
@@ -367,7 +373,8 @@ export function CiudadLayout({
                     <div className="absolute bottom-0 left-0 right-0 p-3">
                       <p
                         className="text-white font-normal leading-tight"
-                        style={{ fontFamily: 'var(--font-dz-display)', fontWeight: 700, fontSize: 'clamp(1.1rem, 2.5vw, 1.4rem)' }}
+                        // 4.1vw: en un teléfono chico "Compostela" no entraba en la tarjeta y se cortaba.
+                        style={{ fontFamily: 'var(--font-dz-display)', fontWeight: 700, fontSize: 'min(4.1vw, clamp(1.1rem, 2.3vw, 1.4rem))' }}
                       >
                         {ciudad.nombre}
                       </p>

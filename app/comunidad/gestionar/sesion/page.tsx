@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { GestionarPerfil } from '@/components/comunidad/GestionarPerfil'
-import { leerSesionGestion } from '@/lib/comunidad/gestion'
+import { leerSesionGestion, type ResultadoSesion } from '@/lib/comunidad/gestion'
 import { leerPerfilParaGestion } from '@/lib/comunidad/perfil'
 
 export const metadata: Metadata = {
@@ -21,6 +21,12 @@ const helperStyle: React.CSSProperties = {
   fontFamily: 'var(--font-dz-ui)',
   fontSize: 'var(--text-sm)',
   color: 'var(--dz-muted)',
+}
+
+const AVISOS: Record<Extract<ResultadoSesion, { ok: false }>['motivo'], string> = {
+  invalido: 'Este enlace no es válido.',
+  expirado: 'Este enlace caducó — vale una hora.',
+  'no-disponible': 'No pudimos abrir tu perfil ahora mismo. Espera un minuto y recarga esta página.',
 }
 
 function Aviso({ children }: { children: React.ReactNode }) {
@@ -65,21 +71,17 @@ export default async function SesionGestionPage({
     const sesion = await leerSesionGestion(id, token)
 
     if (!sesion.ok) {
-      contenido =
-        sesion.motivo === 'expirado' ? (
-          <Aviso>Este enlace caducó — vale una hora.</Aviso>
-        ) : (
-          <Aviso>Este enlace no es válido.</Aviso>
-        )
+      contenido = <Aviso>{AVISOS[sesion.motivo]}</Aviso>
     } else {
-      const perfil = await leerPerfilParaGestion(sesion.email)
+      const perfil = await leerPerfilParaGestion(sesion.email).catch((err: unknown) => {
+        console.error('[comunidad/gestionar/sesion] no se pudo leer el perfil', err instanceof Error ? err.name : 'unknown')
+        return 'no-disponible' as const
+      })
       // Sesión válida pero sin perfil: se dio de baja desde otra pestaña, o el enlace quedó
       // vivo un rato después de borrarse. No es un error que haya que explicar con alarma.
-      contenido = perfil ? (
-        <GestionarPerfil id={id} token={token} perfil={perfil} />
-      ) : (
-        <Aviso>Este perfil ya no está en el mapa.</Aviso>
-      )
+      if (perfil === 'no-disponible') contenido = <Aviso>{AVISOS[perfil]}</Aviso>
+      else if (perfil) contenido = <GestionarPerfil id={id} token={token} perfil={perfil} />
+      else contenido = <Aviso>Este perfil ya no está en el mapa.</Aviso>
     }
   }
 
@@ -95,7 +97,7 @@ export default async function SesionGestionPage({
     >
       <div className="mx-auto max-w-2xl">
         <div className="mb-[var(--space-4)]">
-          <Eyebrow>Formando comunidad</Eyebrow>
+          <Eyebrow tone="hero">Formando comunidad</Eyebrow>
         </div>
 
         <h1

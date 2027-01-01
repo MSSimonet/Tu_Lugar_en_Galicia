@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { randomUUID } from 'crypto'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
+import { BUCKET_FOTOS } from '@/lib/comunidad/fotos'
 import { sanearImagen } from '@/lib/comunidad/imagenSegura'
 
 /**
@@ -23,7 +25,6 @@ import { sanearImagen } from '@/lib/comunidad/imagenSegura'
 export const runtime = 'nodejs'
 
 const MAX_BYTES = 4 * 1024 * 1024 // 4 MiB — una foto de móvil sin recortar entra cómoda.
-const BUCKET = 'comunidad-fotos'
 
 const ratelimit =
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
@@ -39,15 +40,7 @@ const ratelimit =
 
 export async function POST(req: NextRequest) {
   // 1. Verificación de origen — mismo patrón fail-closed que el resto de los endpoints.
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -115,7 +108,7 @@ export async function POST(req: NextRequest) {
   const ruta = `${randomUUID()}.${saneada.extension}`
   try {
     const supabase = getSupabaseServerClient()
-    const { error } = await supabase.storage.from(BUCKET).upload(ruta, saneada.bytes, {
+    const { error } = await supabase.storage.from(BUCKET_FOTOS).upload(ruta, saneada.bytes, {
       contentType: saneada.formato,
       // Sin upsert: cada subida es un objeto nuevo. Con un UUID por nombre no hay colisión
       // posible, así que un upsert solo podría servir para pisar algo por accidente.
@@ -124,7 +117,7 @@ export async function POST(req: NextRequest) {
     })
     if (error) throw new Error(error.message)
 
-    const { data } = supabase.storage.from(BUCKET).getPublicUrl(ruta)
+    const { data } = supabase.storage.from(BUCKET_FOTOS).getPublicUrl(ruta)
     return NextResponse.json({ url: data.publicUrl })
   } catch (err) {
     // Sin volcar el error crudo: los mensajes de Storage pueden arrastrar la ruta y la

@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import { useValidacionHibrida } from '@/lib/forms/useValidacionHibrida'
+import { esEmailValido, MAX_MENSAJE, MAX_TEXTO } from '@/lib/validation'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 type ErroresContacto = Partial<Record<'nombre' | 'email' | 'mensaje' | 'rgpd', string>>
@@ -57,11 +59,11 @@ export function FormularioContacto() {
    */
   function validar(): ErroresContacto {
     const e: ErroresContacto = {}
-    if (!nombre.trim()) e.nombre = 'Necesitamos tu nombre para poder responderte.'
+    if (nombre.trim().length < 2) e.nombre = 'Necesitamos tu nombre para poder responderte.'
     if (!email.trim()) e.email = 'Necesitamos tu email para poder responderte.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+    else if (!esEmailValido(email.trim()))
       e.email = 'Ese email no parece tener el formato correcto (ej: nombre@correo.com).'
-    if (!mensaje.trim()) e.mensaje = 'Cuéntanos brevemente en qué podemos ayudarte.'
+    if (mensaje.trim().length < 5) e.mensaje = 'Cuéntanos brevemente en qué podemos ayudarte.'
     if (!rgpd) e.rgpd = 'Debes aceptar la política de privacidad para continuar.'
     return e
   }
@@ -77,9 +79,7 @@ export function FormularioContacto() {
     const encontrados = validarParaEnviar()
     if (Object.keys(encontrados).length > 0) {
       const primero = (['nombre', 'email', 'mensaje', 'rgpd'] as const).find((c) => encontrados[c])
-      const destino = primero ? document.getElementById(primero) : null
-      destino?.focus()
-      destino?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (primero) llevarFocoA(document.getElementById(primero))
       return
     }
 
@@ -90,7 +90,7 @@ export function FormularioContacto() {
       const res = await fetch('/api/contacto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre, email, telefono: telefono || undefined, mensaje }),
+        body: JSON.stringify({ nombre, email, telefono: telefono || undefined, mensaje, rgpd }),
       })
       const data = (await res.json()) as { ok?: boolean; error?: string }
       if (!res.ok || !data.ok) {
@@ -108,7 +108,9 @@ export function FormularioContacto() {
   if (status === 'success') {
     return (
       <div
-        className="p-12 text-center flex flex-col items-center gap-6"
+        ref={llevarFocoA}
+        tabIndex={-1}
+        className="p-12 text-center flex flex-col items-center gap-6 outline-none"
         style={{ borderRadius: 'var(--dz-radius-card)', backgroundColor: 'var(--dz-papel)', border: '1px solid var(--dz-borde)', boxShadow: 'var(--dz-shadow-sm)' }}
         role="status"
       >
@@ -136,16 +138,6 @@ export function FormularioContacto() {
   return (
     <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
 
-      {status === 'error' && errorMsg && (
-        <div
-          className="p-4 [font-size:var(--text-sm)]"
-          style={{ borderRadius: '8px', border: '1px solid var(--color-coral)', backgroundColor: 'var(--dz-luz)', color: 'var(--color-coral)' }}
-          role="alert"
-        >
-          {errorMsg}
-        </div>
-      )}
-
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label
@@ -160,6 +152,7 @@ export function FormularioContacto() {
             type="text"
             required
             autoComplete="name"
+            maxLength={MAX_TEXTO}
             value={nombre}
             onChange={e => { setNombre(e.target.value); limpiarError('nombre') }}
             onBlur={() => validarCampo('nombre')}
@@ -187,6 +180,7 @@ export function FormularioContacto() {
             type="email"
             required
             autoComplete="email"
+            maxLength={MAX_TEXTO}
             value={email}
             onChange={e => { setEmail(e.target.value); limpiarError('email') }}
             onBlur={() => validarCampo('email')}
@@ -215,6 +209,7 @@ export function FormularioContacto() {
           id="telefono"
           type="tel"
           autoComplete="tel"
+          maxLength={MAX_TEXTO}
           value={telefono}
           onChange={e => setTelefono(e.target.value)}
           className={inputBase}
@@ -235,6 +230,7 @@ export function FormularioContacto() {
           id="mensaje"
           required
           rows={5}
+          maxLength={MAX_MENSAJE}
           value={mensaje}
           onChange={e => { setMensaje(e.target.value); limpiarError('mensaje') }}
           onBlur={() => validarCampo('mensaje')}
@@ -267,7 +263,8 @@ export function FormularioContacto() {
           className="[font-size:var(--text-xs)] leading-[var(--leading-cuerpo)] cursor-pointer"
           style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}
         >
-          He leído y acepto la{' '}
+          {/* Una sola cadena: con el espacio aparte, los lectores de pantalla decían «lapolítica». */}
+          {'He leído y acepto la '}
           <Link
             href="/politica-de-privacidad"
             className="underline underline-offset-2 transition-colors"
@@ -281,6 +278,17 @@ export function FormularioContacto() {
       </div>
       {errores.rgpd && (
         <p id="rgpd-error" className={errorClass} style={errorStyle} role="alert">{errores.rgpd}</p>
+      )}
+
+      {/* Junto al botón y no arriba del todo: es donde está mirando quien acaba de pulsarlo. */}
+      {status === 'error' && errorMsg && (
+        <div
+          className="p-4 [font-size:var(--text-sm)]"
+          style={{ borderRadius: '8px', border: '1px solid var(--color-coral)', backgroundColor: 'var(--dz-luz)', color: 'var(--color-coral)' }}
+          role="alert"
+        >
+          {errorMsg}
+        </div>
       )}
 
       <button

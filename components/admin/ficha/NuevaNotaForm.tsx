@@ -57,6 +57,7 @@ export function NuevaNotaForm({ leadId }: Props) {
       <textarea
         value={contenido}
         onChange={e => setContenido(e.target.value)}
+        aria-label={tipo === 'tarea' ? 'Tarea' : 'Nota'}
         placeholder={tipo === 'tarea' ? 'Describí la tarea…' : 'Escribí una nota…'}
         rows={3}
         required
@@ -66,6 +67,7 @@ export function NuevaNotaForm({ leadId }: Props) {
       {tipo === 'tarea' && (
         <input
           type="date"
+          aria-label="Fecha de vencimiento"
           value={fechaVencimiento}
           onChange={e => setFechaVencimiento(e.target.value)}
           style={inputStyle}

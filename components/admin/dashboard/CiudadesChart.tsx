@@ -43,7 +43,8 @@ export function CiudadesChart({ data }: Props) {
         />
         <Tooltip
           contentStyle={CHART_TOOLTIP_STYLE}
-          formatter={(value) => [`${value} leads`, '']}
+          separator=""
+          formatter={(value) => [`${value} ${value === 1 ? 'lead' : 'leads'}`, '']}
           cursor={{ fill: 'var(--color-niebla)' }}
         />
         <Bar dataKey="cantidad" fill={CHART_COLORS.dorado} radius={[0, 4, 4, 0]} barSize={22} />

@@ -72,11 +72,21 @@ function clausePresupuesto(lead: Lead): string | null {
   return label ? `presupuesto ${label}€/mes` : null
 }
 
+/** Con esta documentación ya puede vivir en España: sugerir un visado sería un error. */
+const SIN_NECESIDAD_DE_VISADO: readonly LeadData['documentacion'][] = [
+  'espanol',
+  'ue-otro',
+  'residencia-aprobada',
+  'nacionalidad-en-tramite',
+]
+
 /**
  * Un único hint determinista sobre visado/situación legal, evaluado en orden de
  * prioridad. Ninguna rama "adivina": si nada matchea, se omite la cláusula.
  */
 function clauseVisaHint(lead: Lead): string | null {
+  if (lead.modalidad === 'ya-en-espana' || SIN_NECESIDAD_DE_VISADO.includes(lead.documentacion)) return null
+
   const antesDeViajar = lead.modalidad === 'antes-de-viajar'
 
   if (lead.situacionLaboral === 'teletrabajo-extranjero' && antesDeViajar) {
@@ -133,6 +143,7 @@ export function generarResumenHumano(lead: Lead): string {
   ].filter((c): c is string => c !== null)
 
   if (clausulas.length === 0) {
+    if (lead.fuenteLead === 'contacto') return 'Escribió por el formulario de contacto.'
     return 'Contacto inicial — nombre y teléfono capturados, cuestionario sin completar.'
   }
 

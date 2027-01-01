@@ -13,6 +13,7 @@
  */
 
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
+import { limiteVigencia } from '@/lib/admin/agenda'
 
 /**
  * Se llamaba `AirtableRecord` hasta 2026-08-12: era el último rastro literal de Airtable en el
@@ -135,49 +136,56 @@ export async function getRecord(leadId: string): Promise<Record<string, unknown>
   return { ...fields, _createdTime: createdTime }
 }
 
-const EXPIRACION_MS = 7 * 24 * 60 * 60 * 1000 // 7 días en milisegundos
-
 /**
- * Devuelve leads con código de agenda activo (no vacío, no 'expirado')
- * cuya fechaHabilitacion tiene más de 7 días de antigüedad.
- * Estos son candidatos a marcar como 'expirado'.
- */
-export async function getLeadsConCodigoActivo(): Promise<LeadRecord[]> {
-  const supabase = getSupabaseServerClient()
-  const { data, error } = await supabase
-    .from('leads')
-    .select('*')
-    .not('codigo_agenda', 'is', null)
-    .neq('codigo_agenda', '')
-    .neq('codigo_agenda', 'expirado')
-  if (error) throw new Error(`Supabase getLeadsConCodigoActivo: ${error.message}`)
-
-  const ahora = Date.now()
-  return (data as Record<string, unknown>[])
-    .map(rowToRecord)
-    .filter((r) => {
-      const fechaHab = r.fields.fechaHabilitacion
-      if (typeof fechaHab !== 'string' || !fechaHab) return false
-      const ms = new Date(fechaHab).getTime()
-      return !isNaN(ms) && ahora - ms > EXPIRACION_MS
-    })
-}
-
-/**
- * Lista leads filtrados por calificación (usado por resumen-diario).
+ * Lista leads filtrados por calificación, del más antiguo al más nuevo (usado por resumen-diario).
  * Reemplaza al listAllRecords(filterByFormula) de Airtable — PostgREST no tiene el
  * límite de 100/página de Airtable, no hace falta paginar manualmente.
  */
 export async function listRecordsPorCalificacion(calificaciones: string[]): Promise<LeadRecord[]> {
   const supabase = getSupabaseServerClient()
-  const { data, error } = await supabase.from('leads').select('*').in('calificacion', calificaciones)
+  const { data, error } = await supabase
+    .from('leads')
+    .select('*')
+    .in('calificacion', calificaciones)
+    .order('created_at', { ascending: true })
   if (error) throw new Error(`Supabase listRecordsPorCalificacion: ${error.message}`)
   return (data as Record<string, unknown>[]).map(rowToRecord)
 }
 
+/** Días que un código vencido sin reserva sigue apareciendo en el mail diario. */
+const DIAS_DE_SEGUIMIENTO = 7
+
+/** Leads cuyo código venció hace poco sin que reservaran: el "Seguimiento pendiente" del mail diario. */
+export async function listarCodigosVencidos(): Promise<LeadRecord[]> {
+  const supabase = getSupabaseServerClient()
+  const { data, error } = await supabase
+    .from('leads')
+    .select('*')
+    .not('codigo_agenda', 'is', null)
+    .eq('cita_agendada', false)
+    .lt('fecha_habilitacion', limiteVigencia().toISOString())
+    .gte('fecha_habilitacion', limiteVigencia(DIAS_DE_SEGUIMIENTO).toISOString())
+    .order('fecha_habilitacion', { ascending: true })
+  if (error) throw new Error(`Supabase listarCodigosVencidos: ${error.message}`)
+  return (data as Record<string, unknown>[]).map(rowToRecord)
+}
+
+/** Cuántas personas consultaron en los últimos 7 días y no califican de momento. */
+export async function contarNoCalificanEstaSemana(): Promise<number> {
+  const supabase = getSupabaseServerClient()
+  const haceUnaSemana = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  const { count, error } = await supabase
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .eq('calificacion', 'bajo')
+    .gte('created_at', haceUnaSemana.toISOString())
+  if (error) throw new Error(`Supabase contarNoCalificanEstaSemana: ${error.message}`)
+  return count ?? 0
+}
+
 /**
- * Verifica si un código de agenda es válido: existe en Supabase y no está expirado.
- * Devuelve false si el código tiene formato inválido, no existe, está expirado, o si
+ * Verifica si un código de agenda es válido: existe en Supabase y no venció.
+ * Devuelve false si el código tiene formato inválido, no existe, venció, o si
  * Supabase falla (fail-closed).
  */
 export async function validateCodigoAgenda(code: string): Promise<boolean> {
@@ -191,7 +199,7 @@ export async function validateCodigoAgenda(code: string): Promise<boolean> {
       .from('leads')
       .select('id')
       .eq('codigo_agenda', code.toUpperCase())
-      .neq('codigo_agenda', 'expirado')
+      .gte('fecha_habilitacion', limiteVigencia().toISOString())
       .limit(1)
     if (error) throw new Error(error.message)
     return (data?.length ?? 0) > 0
@@ -200,13 +208,23 @@ export async function validateCodigoAgenda(code: string): Promise<boolean> {
   }
 }
 
-/** Busca un lead por su email (case-insensitive). Devuelve null si no existe. */
+/**
+ * Busca un lead por su email (case-insensitive). Devuelve null si no existe.
+ * Una misma persona puede tener varios (cada conversación con Gina crea uno): se elige el último
+ * al que se le habilitó la agenda y, si no hay ninguno, el más reciente.
+ */
 export async function findLeadByEmail(email: string): Promise<LeadRecord | null> {
   const supabase = getSupabaseServerClient()
   // Escapa los wildcards de ILIKE (%, _) y el propio backslash de escape — sin esto, un email
   // con esos caracteres se interpreta como patrón en vez de texto literal.
   const emailEscapado = email.replace(/[\\%_]/g, '\\$&')
-  const { data, error } = await supabase.from('leads').select('*').ilike('email', emailEscapado).limit(1)
+  const { data, error } = await supabase
+    .from('leads')
+    .select('*')
+    .ilike('email', emailEscapado)
+    .order('fecha_habilitacion', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
   if (error) throw new Error(`Supabase findLeadByEmail: ${error.message}`)
   const row = data?.[0]
   return row ? rowToRecord(row as Record<string, unknown>) : null
@@ -226,6 +244,7 @@ export async function getLeadsConCitaProxima(): Promise<LeadRecord[]> {
     .eq('cita_agendada', true)
     .gte('fecha_cita', new Date(ahora).toISOString())
     .lte('fecha_cita', new Date(limite).toISOString())
+    .order('fecha_cita')
   if (error) throw new Error(`Supabase getLeadsConCitaProxima: ${error.message}`)
   return (data as Record<string, unknown>[]).map(rowToRecord)
 }

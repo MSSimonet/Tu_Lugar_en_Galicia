@@ -12,6 +12,23 @@
 > todavía. Antes de anunciar la sección públicamente, desplegar a producción y repetir al menos
 > el flujo de registro una vez contra el dominio real.
 
+> ### Qué cambió desde entonces (al 2026-12-31)
+>
+> Las secciones de abajo cuentan cómo se construyó. Esto es lo que ya no es así:
+>
+> - **Airtable ya no interviene** (retirado el 2026-07-16). La §3 y las menciones a "réplica" son historia.
+> - **Nada se escribe ni se envía sin confirmar por correo:** ni el alta, ni los cambios, ni los mensajes.
+>   Si Upstash no responde, los enlaces de esos correos contestan "no disponible ahora" (503) en vez de
+>   decir que vencieron.
+> - **Foto:** el navegador la endereza y la achica (`lib/comunidad/prepararFoto.ts`) y el servidor le quita
+>   los datos ocultos, incluida la ubicación GPS. Una foto nueva vuelve a quedar sin aprobar y borra la
+>   anterior. Darse de baja borra también la foto.
+> - **Mensaje privado:** se escribe en una ventana propia (`DialogoMensaje.tsx`), no dentro del globo del
+>   mapa. Cada persona recibe como mucho 10 al día, vengan de donde vengan.
+>
+> **Sin decidir:** la §1 pide registrarse para ver el mapa, pero `/comunidad/mapa` es pública y está en el
+> sitemap. Falta también quién aprueba las fotos: hoy no hay pantalla ni aviso.
+
 **Relación con el roadmap:** `docs/roadmap.md` Fase 5 ya menciona un "Mapa de familias ubicadas
 (con consentimiento explícito; barrio, nunca dirección exacta)" como parte de "Comunidad con
 base de datos". Este documento es la especificación detallada de esa pieza — la reemplaza como
@@ -295,7 +312,8 @@ resultados. Las 3 filas de prueba usadas en las dos rondas de esta verificación
 `0003-<ts>`, `0003b-<ts>`) se borraron al terminar cada una — confirmado con un `select` filtrado
 por email vía `service_role` que devolvió `[]` (0 filas) en los tres casos.
 
-**🟠 Alto — upsert sin verificación de dueño del email, documentado sin fix de código.**
+**🟠 Alto — upsert sin verificación de dueño del email.** ✅ Resuelto el 2026-08-09: nada se escribe
+hasta confirmar por correo (ver el Paso 2 de la §2). Texto original:
 Cualquiera puede registrarse con el email de otra persona (no hay verificación de propiedad del
 correo). Como el upsert hace merge silencioso de `contacto`, un atacante que registre primero el
 email de una víctima con su propio WhatsApp en `contacto` deja ese número pegado al perfil: si la
@@ -312,7 +330,9 @@ privado) no tenían longitud máxima; `ciudad` solo estaba restringida por el `<
 server-side de ciudades, topes de longitud, formato de teléfono, y `fotoUrl` debe ser una URL
 `https://` válida.
 
-**🟡 Medio — `/api/comunidad/mensaje` es un vector de acoso escalable, documentado sin fix.**
+**🟡 Medio — `/api/comunidad/mensaje` es un vector de acoso escalable.** ✅ Resuelto: el remitente
+confirma su correo antes de que salga el mensaje (2026-08-10) y hay un tope por destinatario
+(2026-12-31, `lib/seguridad/topes.ts`). Texto original:
 Los `destinatarioId` son intencionalmente públicos (vienen del propio query del mapa, para no
 exponer el email — diseño correcto). Con el mapa público y el rate limit actual (5 req/10min por
 IP), alguien puede scrapear todos los IDs y, con rotación de IP, mandar un email no solicitado a

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Mensaje } from './GinaMessages'
 import type { GinaSession } from '@/lib/gina/session'
-import { obtenerPaso, INGRESOS_RIESGO } from '@/lib/gina/flowEngine'
+import { derivarCampos, obtenerPaso } from '@/lib/gina/flowEngine'
 import type { Paso } from '@/lib/gina/flowEngine'
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
@@ -30,15 +30,9 @@ type UseGinaEditorOptions = {
 /**
  * Trunca el historial de mensajes y la sesión al punto de edición.
  *
- * Elimina el mensaje de usuario para `pasoId` y todos los posteriores.
- * Re-deriva todos los campos computados de la sesión (nombre, origenResidencia,
- * etiqueta, completado) a partir de las respuestas que sobreviven al truncado.
- *
- * Campos computados cubiertos (todos los de GinaSession en Fase 1):
- *   • nombre           ← respuestas['nombreCompleto'] (p1_nombre)
- *   • origenResidencia ← respuestas['paisResidencia'] (p3_origen)
- *   • etiqueta         ← respuestas['garantias'] + respuestas['ingresosMensuales'] (p11_garantias)
- *   • completado       ← siempre false al editar
+ * Elimina el mensaje de usuario para `pasoId` y todos los posteriores, y vuelve a
+ * calcular los campos derivados (nombre, origenResidencia, etiqueta) con las respuestas
+ * que quedan — con la misma función que usa el motor.
  */
 function truncarHastaEdicion(
   mensajes: Mensaje[],
@@ -59,42 +53,11 @@ function truncarHastaEdicion(
     }
   }
 
-  // ── Re-derivar campos computados ─────────────────────────────────────────
-
-  // 1. nombre — primer token del nombre completo
-  const nombreCompleto =
-    typeof nuevasRespuestas['nombreCompleto'] === 'string'
-      ? nuevasRespuestas['nombreCompleto']
-      : ''
-  const nombre = nombreCompleto.trim().split(/\s+/)[0] ?? ''
-
-  // 2. origenResidencia — value de p3_origen almacenado como paisResidencia
-  const paisResidencia = nuevasRespuestas['paisResidencia']
-  let origenResidencia: GinaSession['origenResidencia'] = null
-  if (typeof paisResidencia === 'string' && paisResidencia !== '') {
-    origenResidencia = paisResidencia === 'en_espana' ? 'en_espana' : 'fuera'
-  }
-
-  // 3. etiqueta — único valor posible en Fase 1: 'lead-en-preparacion'
-  //    Solo se re-aplica si AMBOS campos fuente siguen presentes tras el truncado.
-  let etiqueta: GinaSession['etiqueta'] = undefined
-  const garantias = nuevasRespuestas['garantias']
-  const ingresos = nuevasRespuestas['ingresosMensuales']
-  if (Array.isArray(garantias) && typeof ingresos === 'string') {
-    const sinGarantias = (garantias as string[]).includes('ninguna')
-    if (sinGarantias && INGRESOS_RIESGO.has(ingresos)) {
-      etiqueta = 'lead-en-preparacion'
-    }
-  }
-
-  // 4. completado — siempre false al retomar la edición
   const nuevaSesion: GinaSession = {
     ...sesion,
     respuestas: nuevasRespuestas,
     pasoActual: pasoId,
-    nombre,
-    origenResidencia,
-    etiqueta,
+    ...derivarCampos(nuevasRespuestas),
     completado: false,
   }
 

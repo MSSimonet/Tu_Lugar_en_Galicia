@@ -47,7 +47,7 @@
 26. Como serás autónomo, este es el paso que pone tu actividad en regla:
 
 ## Fase 5 — Sanidad (SERGAS)
-27. Para que tú y los tuyos tengáis médico y atención en Galicia desde el primer día:
+27. Para que tú y los tuyos tengan médico y atención en Galicia desde el primer día:
 28. Y para que tu familia tenga también su propia tarjeta sanitaria:
 29. Si todavía no estás empadronado pero necesitas atención médica, no quedas desamparado:
 30. Y si tu situación es particular y aún no cotizas, también hay una vía para no quedar sin sanidad:
@@ -66,11 +66,11 @@
 41. Y como tu profesión no está regulada, te basta con la declaración de equivalencia, más ágil:
 42. Al ser tu título de la UE, el reconocimiento es todavía más directo:
 43. Como traes tu licencia de conducir, el primer paso es un sencillo examen médico:
-44. Y como tu país tiene convenio con España, podrás canjearla sin volver a examinarte:
-45. Como tu país no tiene convenio (o prefieres sacarlo aquí), este es el camino por la DGT:
+44. Si tu país tiene convenio con España, podrás canjearla sin volver a examinarte:
+45. Si no lo tiene (o prefieres sacarlo aquí), este es el camino por la DGT:
 
 ## Fase 7 — Ciudadanía española (pasaporte español sin DNI)
-46. Como eres español pero aún sin DNI, tu primer documento a conseguir desde {{PAIS_ORIGEN}} es tu partida de nacimiento:
+46. El primer paso hacia tu DNI español es tu partida de nacimiento, que se pide en el país donde naciste:
 47. Y ya en Galicia, tras empadronarte, podrás estrenar por fin tu primer DNI:
 
 ## Trámite adicional

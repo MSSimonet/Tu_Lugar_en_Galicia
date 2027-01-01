@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {
   Badge, getCalificacionStyle, getCalificacionBarra, formatFecha,
 } from '@/components/admin/ui/AdminPrimitives'
+import { textoDeRespuesta } from '@/lib/gina/etiquetas'
 
 interface LeadInboxItem {
   id: string
@@ -56,7 +57,7 @@ export function LeadCard({ lead }: Props) {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <span style={{ fontSize: '12px', color: 'var(--color-laton-text)', fontFamily: 'var(--font-ui)', fontWeight: 500 }}>
-          {lead.ciudadDestino ?? 'Sin destino definido'}
+          {lead.ciudadDestino ? textoDeRespuesta('ciudadDestino', lead.ciudadDestino) : 'Sin destino definido'}
         </span>
         <span style={{ fontSize: '12px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)' }}>
           {formatFecha(lead.createdAt)}

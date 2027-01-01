@@ -10,7 +10,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { gsap, useGSAP } from "@/lib/gsap";
 
 const testimonios = [

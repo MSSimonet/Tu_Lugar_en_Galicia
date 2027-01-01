@@ -10,9 +10,10 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/admin/leadsRepo', () => ({
   listRecordsPorCalificacion: mocks.listRecordsPorCalificacion,
-  patchRecord: vi.fn(),
+  listarCodigosVencidos: vi.fn(async () => []),
+  contarNoCalificanEstaSemana: vi.fn(async () => 0),
 }))
-vi.mock('@/lib/admin/email', () => ({ sendEmail: mocks.sendEmail, escapeHtml: (s: string) => s }))
+vi.mock('@/lib/admin/email', () => ({ sendEmail: mocks.sendEmail }))
 vi.mock('@/lib/admin/latidos', () => ({ registrarLatido: mocks.registrarLatido }))
 vi.mock('@/lib/instagram/tokenRepo', async (original) => ({
   ...(await original<typeof import('@/lib/instagram/tokenRepo')>()),

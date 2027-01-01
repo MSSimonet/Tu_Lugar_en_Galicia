@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import type { PerfilParaGestion } from '@/lib/comunidad/perfil'
 
 interface GestionarPerfilProps {
@@ -37,6 +38,7 @@ export function GestionarPerfil({ id, token, perfil }: GestionarPerfilProps) {
   const [borrado, setBorrado] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [aviso, setAviso] = useState('')
+  const bajaRef = useRef<HTMLDivElement>(null)
 
   async function aplicar(cuerpo: Record<string, unknown>) {
     const res = await fetch('/api/comunidad/gestionar/aplicar', {
@@ -79,9 +81,21 @@ export function GestionarPerfil({ id, token, perfil }: GestionarPerfilProps) {
     }
   }
 
+  function pedirConfirmacion(pedir: boolean) {
+    setConfirmandoBaja(pedir)
+    // El botón recién pulsado desaparece: sin esto el foco caería en <body>.
+    bajaRef.current?.focus({ preventScroll: true })
+  }
+
   if (borrado) {
     return (
-      <div className="flex flex-col gap-3 p-6" style={tarjetaStyle} role="status">
+      <div
+        ref={llevarFocoA}
+        tabIndex={-1}
+        className="flex flex-col gap-3 p-6 outline-none"
+        style={tarjetaStyle}
+        role="status"
+      >
         <h2
           style={{
             fontFamily: 'var(--font-dz-display)',
@@ -172,8 +186,16 @@ export function GestionarPerfil({ id, token, perfil }: GestionarPerfilProps) {
       </div>
 
       {/* Baja */}
-      <div className="flex flex-col gap-3 p-6" style={tarjetaStyle}>
+      <div
+        ref={bajaRef}
+        tabIndex={-1}
+        role="group"
+        aria-labelledby="baja-titulo"
+        className="flex flex-col gap-3 p-6 outline-none"
+        style={tarjetaStyle}
+      >
         <h2
+          id="baja-titulo"
           style={{
             fontFamily: 'var(--font-dz-display)',
             fontWeight: 700,
@@ -184,42 +206,35 @@ export function GestionarPerfil({ id, token, perfil }: GestionarPerfilProps) {
           Darme de baja
         </h2>
 
-        {!confirmandoBaja ? (
-          <>
-            <p className="leading-[var(--leading-cuerpo)]" style={helperStyle}>
-              Quitamos tu perfil del mapa y borramos tus datos.
-            </p>
-            <Button
-              type="button"
-              variant="fantasma"
-              onClick={() => setConfirmandoBaja(true)}
-              disabled={guardando}
-              className="self-start"
-            >
-              Darme de baja
+        <p
+          className="leading-[var(--leading-cuerpo)]"
+          style={confirmandoBaja ? textoStyle : helperStyle}
+          aria-live="polite"
+        >
+          {confirmandoBaja
+            ? 'Esto no se puede deshacer. Tu perfil desaparece del mapa y no guardamos ninguna copia de tus datos.'
+            : 'Quitamos tu perfil del mapa y borramos tus datos.'}
+        </p>
+
+        {confirmandoBaja ? (
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" onClick={handleBorrar} disabled={guardando}>
+              {guardando ? 'Borrando…' : 'Sí, borrar mi perfil'}
             </Button>
-          </>
+            <Button type="button" variant="fantasma" onClick={() => pedirConfirmacion(false)} disabled={guardando}>
+              Mejor no
+            </Button>
+          </div>
         ) : (
-          <>
-            <p className="leading-[var(--leading-cuerpo)]" style={textoStyle}>
-              Esto no se puede deshacer. Tu perfil desaparece del mapa y no guardamos ninguna
-              copia de tus datos.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" onClick={handleBorrar} disabled={guardando} className="self-start">
-                {guardando ? 'Borrando…' : 'Sí, borrar mi perfil'}
-              </Button>
-              <Button
-                type="button"
-                variant="fantasma"
-                onClick={() => setConfirmandoBaja(false)}
-                disabled={guardando}
-                className="self-start"
-              >
-                Mejor no
-              </Button>
-            </div>
-          </>
+          <Button
+            type="button"
+            variant="fantasma"
+            onClick={() => pedirConfirmacion(true)}
+            disabled={guardando}
+            className="self-start"
+          >
+            Darme de baja
+          </Button>
         )}
       </div>
     </div>

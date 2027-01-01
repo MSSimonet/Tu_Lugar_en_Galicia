@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'crypto'
 import { Redis } from '@upstash/redis'
+import { avisoClaveAemet } from '@/lib/admin/claveAemet'
 import { horasDesdeUltimoLatido } from '@/lib/admin/latidos'
 import { diasHasta, leerInstagramToken } from '@/lib/instagram/tokenRepo'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
@@ -19,10 +20,17 @@ const RESUMEN_HORAS_MAXIMAS = 26
 
 /** Los nombres viajan en la respuesta y en el email de aviso: no incluir nunca datos ni mensajes. */
 export type Servicio = 'supabase' | 'upstash' | 'instagram' | 'resumen-diario'
+/** Servicios cuya clave vence y solo la puede renovar una persona. */
+export type ClaveManual = 'aemet'
 
 export interface InformeSalud {
   ok: boolean
   fallas: Servicio[]
+  /**
+   * Claves vencidas o por vencer. No son una falla: se avisa antes, cuando todavía funcionan. Van
+   * aparte porque el Worker descarta el informe entero si en `fallas` hay un nombre que no conoce.
+   */
+  porRenovar: ClaveManual[]
   /** Días que le quedan al token de Instagram. null: no hay cuenta conectada o el token no vence. */
   instagramDiasRestantes: number | null
 }
@@ -83,5 +91,10 @@ export async function controlarSalud(): Promise<InformeSalud> {
   if (dias !== null && dias <= INSTAGRAM_DIAS_MINIMOS) fallas.push('instagram')
   if ((resumen?.valor ?? 0) > RESUMEN_HORAS_MAXIMAS) fallas.push('resumen-diario')
 
-  return { ok: fallas.length === 0, fallas, instagramDiasRestantes: dias }
+  return {
+    ok: fallas.length === 0,
+    fallas,
+    porRenovar: avisoClaveAemet(process.env.AEMET_API_KEY) ? ['aemet'] : [],
+    instagramDiasRestantes: dias,
+  }
 }
