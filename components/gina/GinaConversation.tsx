@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { GinaMessages, type Mensaje } from './GinaMessages'
 import { GinaInput } from './GinaInput'
@@ -48,6 +48,12 @@ function resolverTextoUsuario(respuesta: string | string[], opciones?: Opcion[])
 const TEXTO_DEMASIADO_RAPIDO =
   'Hemos ido demasiado rápido y necesito unos minutos para ponerme al día. Tus respuestas están guardadas: vuelve a abrir el chat en un rato y seguimos donde lo dejamos.'
 
+/**
+ * Cuánto se frena la conversación tras un 429. Antes se bloqueaba hasta recargar la página: los
+ * botones seguían a la vista, pero al volver "en un rato" no respondían.
+ */
+const PAUSA_TRAS_429_MS = 60_000
+
 const TYPING_DELAY_MIN_MS = 500
 const TYPING_DELAY_MAX_MS = 1200
 const TYPING_CHARS_PER_MS = 8
@@ -85,6 +91,28 @@ export function GinaConversation({
 }: Props) {
   const [cargando, setCargando] = useState(false)
   const [inputDeshabilitado, setInputDeshabilitado] = useState(false)
+  const [enPausa, setEnPausa] = useState(false)
+
+  useEffect(() => {
+    if (!enPausa) return
+    const t = setTimeout(() => setEnPausa(false), PAUSA_TRAS_429_MS)
+    return () => clearTimeout(t)
+  }, [enPausa])
+
+  const raizRef = useRef<HTMLDivElement>(null)
+
+  // El control que se acaba de usar desaparece (la opción elegida, «Editar», «Cancelar», el campo que
+  // se desactiva) y el foco caía en <body>: con teclado, el siguiente Tab seguía por la página de
+  // atrás. Si quedó suelto, va a lo que toca responder. Con el chat cerrado no hace nada: es `inert`.
+  useEffect(() => {
+    const activo = document.activeElement
+    if (activo && activo !== document.body && !activo.matches(':disabled')) return
+    const raiz = raizRef.current
+    const destino =
+      raiz?.querySelector<HTMLElement>('[role="alertdialog"] button') ??
+      raiz?.querySelector<HTMLElement>('[data-foco]')
+    destino?.focus({ preventScroll: true })
+  })
 
   const { confirmEdicion, iniciarEdicion, confirmBanner } = useGinaEditor({
     mensajes,
@@ -96,73 +124,11 @@ export function GinaConversation({
     setInputDeshabilitado,
   })
 
-  // ── Avanzar paso virtual ──
-
-  /**
-   * Avanza automáticamente un paso virtual (sin texto y sin opciones).
-   * Se llama cuando el motor devuelve un paso vacío como p11_check o p18_check_origen.
-   */
-  const avanzarPasoVirtual = useCallback(
-    async (sesionVirtual: GinaSession) => {
-      setCargando(true)
-      try {
-        const res = await fetch('/api/gina', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // Respuesta vacía — el motor resuelve el paso virtual por lógica interna
-          body: JSON.stringify({ sesion: sesionVirtual, respuesta: '' }),
-        })
-
-        // Mismo trato que en procesarRespuesta. Acá importa más todavía: este catch solo
-        // logueaba, así que un fallo en un paso virtual no mostraba NADA — la conversación
-        // quedaba muda, sin la pregunta siguiente y sin explicación.
-        if (res.status === 429) {
-          setMensajes((prev) => [...prev, { id: generarId(), de: 'gina', texto: TEXTO_DEMASIADO_RAPIDO }])
-          setInputDeshabilitado(true)
-          return
-        }
-        if (!res.ok) throw new Error(`Error ${res.status}`)
-
-        const data = (await res.json()) as {
-          sesionActualizada: GinaSession
-          siguientePaso: Paso
-        }
-
-        setSesion(data.sesionActualizada)
-        setPasoActual(data.siguientePaso)
-
-        const textoGina = personalizarTexto(
-          data.siguientePaso.texto,
-          data.sesionActualizada.nombre,
-          typeof data.sesionActualizada.respuestas['email'] === 'string'
-            ? data.sesionActualizada.respuestas['email']
-            : '',
-        )
-        if (textoGina.trim()) {
-          await typingDelay(textoGina)
-          setMensajes((prev) => [
-            ...prev,
-            { id: generarId(), de: 'gina', texto: textoGina, pasoId: data.siguientePaso.id },
-          ])
-        }
-
-        if (!data.sesionActualizada.completado) {
-          setInputDeshabilitado(false)
-        }
-      } catch (err) {
-        console.error('[GinaWidget] Error en paso virtual:', err)
-      } finally {
-        setCargando(false)
-      }
-    },
-    [setMensajes, setPasoActual, setSesion],
-  )
-
   // ── Procesar respuesta del usuario ──
 
   const procesarRespuesta = useCallback(
     async (respuesta: string | string[]) => {
-      if (cargando || inputDeshabilitado) return
+      if (cargando || inputDeshabilitado || enPausa) return
 
       // Texto legible para la burbuja: label humano en botones, texto crudo en campos libres
       const textoUsuario = resolverTextoUsuario(respuesta, pasoActual.opciones)
@@ -193,10 +159,11 @@ export function GinaConversation({
           // en pantalla sigue siendo válida. Tratarlo como error genérico llevaba a decirle a
           // la persona "inténtalo de nuevo", que es el peor consejo posible acá — cada
           // reintento consume otra petición del mismo presupuesto agotado y alarga la espera.
-          // Se corta el input a propósito, en vez de invitar a insistir.
+          // Se corta el input un rato, en vez de invitar a insistir.
           if (res.status === 429) {
             setMensajes((prev) => [...prev, { id: generarId(), de: 'gina', texto: TEXTO_DEMASIADO_RAPIDO }])
-            setInputDeshabilitado(true)
+            setInputDeshabilitado(false)
+            setEnPausa(true)
             return
           }
           throw new Error(`Error ${res.status}`)
@@ -210,34 +177,27 @@ export function GinaConversation({
 
         const { sesionActualizada, siguientePaso } = data
 
-        // Si el guardado falló tras 3 reintentos, mostrar error y no avanzar a despedida
+        // Si el guardado falló tras 3 reintentos, avisar y no avanzar a la despedida. El paso
+        // sigue siendo el mismo, así que elegir otra vez la opción lo reintenta.
         if (data.guardado === false) {
-          await typingDelay('Hubo un problema guardando tu información.')
+          const textoFallo =
+            'No pudimos guardar tus respuestas. Espera un momento y vuelve a elegir tu última opción. Si sigue sin funcionar, escríbenos y lo resolvemos contigo.'
+          await typingDelay(textoFallo)
           setMensajes((prev) => [
             ...prev,
             {
               id: generarId(),
               de: 'gina',
-              texto:
-                'Hubo un problema guardando tu información. Por favor, escríbenos directamente a hola@tulugarengalicia.com para que podamos ayudarte.',
+              texto: textoFallo,
+              enlace: { texto: 'Ir a la página de contacto', href: '/contacto' },
             },
           ])
-          setInputDeshabilitado(true)
+          setInputDeshabilitado(false)
           return
         }
 
         setSesion(sesionActualizada)
         setPasoActual(siguientePaso)
-
-        // Si el paso es un paso virtual sin texto (p11_check, p18_check_origen),
-        // no agregar burbuja y procesar automáticamente con respuesta vacía
-        if (!siguientePaso.texto || siguientePaso.texto.trim() === '') {
-          setCargando(false)
-          setInputDeshabilitado(false)
-          // El motor ya resolvió el siguiente; necesitamos ir un paso más
-          await avanzarPasoVirtual(sesionActualizada)
-          return
-        }
 
         // Mostrar texto de Gina personalizado con retardo de escritura natural
         const textoGina = personalizarTexto(
@@ -250,7 +210,13 @@ export function GinaConversation({
         await typingDelay(textoGina)
         setMensajes((prev) => [
           ...prev,
-          { id: generarId(), de: 'gina', texto: textoGina, pasoId: siguientePaso.id },
+          {
+            id: generarId(),
+            de: 'gina',
+            texto: textoGina,
+            enlace: siguientePaso.enlace,
+            pasoId: siguientePaso.id,
+          },
         ])
 
         // Si la sesión terminó, deshabilitar permanentemente
@@ -266,7 +232,7 @@ export function GinaConversation({
           {
             id: generarId(),
             de: 'gina',
-            texto: 'Ups, algo no salió bien. ¿Puedes intentarlo de nuevo?',
+            texto: 'No pudimos enviar tu respuesta. Revisa tu conexión y vuelve a intentarlo.',
           },
         ])
         setInputDeshabilitado(false)
@@ -274,7 +240,7 @@ export function GinaConversation({
         setCargando(false)
       }
     },
-    [sesion, pasoActual, cargando, inputDeshabilitado, avanzarPasoVirtual, setMensajes, setPasoActual, setSesion],
+    [sesion, pasoActual, cargando, inputDeshabilitado, enPausa, setMensajes, setPasoActual, setSesion],
   )
 
   // ── Manejar botón "Cerrar" en paso final ──
@@ -296,7 +262,7 @@ export function GinaConversation({
   const esPasoBotones = pasoActual.tipo === 'botones'
 
   const inputEsDeshabilitado =
-    cargando || inputDeshabilitado || esPasoBotones || sesion.completado
+    cargando || inputDeshabilitado || enPausa || esPasoBotones || sesion.completado
 
   const inputPlaceholder = sesion.completado
     ? 'Conversación finalizada'
@@ -305,7 +271,7 @@ export function GinaConversation({
       : undefined  // GinaInput usará el placeholder según pasoActual.validacion
 
   return (
-    <>
+    <div ref={raizRef} className="flex min-h-0 flex-1 flex-col">
       {/* Mensajes + botones inline (cuando el paso es tipo "botones") */}
       <GinaMessages
         mensajes={mensajes}
@@ -313,7 +279,7 @@ export function GinaConversation({
         opciones={esPasoBotones ? pasoActual.opciones : undefined}
         multiselect={pasoActual.multiselect}
         exclusivaValue={pasoActual.exclusivaValue}
-        deshabilitadoBotones={cargando}
+        deshabilitadoBotones={cargando || enPausa}
         onSeleccion={onOpcionSeleccionada}
         onEditarRespuesta={iniciarEdicion}
         editarDeshabilitado={cargando || sesion.completado || confirmEdicion !== null}
@@ -331,12 +297,13 @@ export function GinaConversation({
         }}
       >
         <GinaInput
+          key={pasoActual.id}
           validacion={!esPasoBotones ? pasoActual.validacion : undefined}
           placeholder={inputPlaceholder}
           deshabilitado={inputEsDeshabilitado}
           onEnvio={(val) => procesarRespuesta(val)}
         />
       </div>
-    </>
+    </div>
   )
 }

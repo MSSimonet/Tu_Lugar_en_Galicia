@@ -25,11 +25,12 @@
   {
     "id": "rgpd_politica",
     "tipo": "botones",
-    "texto": "Puedes leer nuestra política en tulugarengalicia.com/privacidad. Cuando quieras, seguimos.",
+    "texto": "Aquí tienes nuestra política de privacidad: qué guardamos, para qué y cómo pedirnos que lo borremos. Léela con calma y, cuando quieras, volvemos.",
+    "enlace": { "texto": "Leer la política de privacidad", "href": "/politica-de-privacidad" },
     "opciones": [
-      { "label": "Volver y continuar", "value": "volver" }
+      { "label": "Volver", "value": "volver" }
     ],
-    "siguiente": "p1_nombre"
+    "siguiente": "rgpd"
   },
   {
     "id": "p1_nombre",
@@ -573,6 +574,15 @@
     ],
     "accion": "guardar_lead_completo",
     "siguiente": "despedida"
+  },
+  {
+    "id": "despedida_plan_pendiente",
+    "tipo": "botones",
+    "texto": "¡Perfecto, {{nombre}}! Ya tenemos tus respuestas. Estamos terminando de preparar tu Plan Estratégico y te lo enviaremos a tu correo ({{email}}). Mientras tanto, puedes visitar nuestra sección de ¿Tienes dudas? para más información. ¡Mucho ánimo, que este ya es un gran paso hacia Galicia!",
+    "opciones": [
+      { "label": "Cerrar", "value": "cerrar" }
+    ],
+    "accion": "fin"
   },
   {
     "id": "despedida",

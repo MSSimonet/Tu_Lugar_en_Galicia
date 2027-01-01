@@ -7,7 +7,9 @@
  * Enter (sin Shift) envía el mensaje.
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState } from 'react'
+import { errorDeTexto } from '@/lib/gina/validarTexto'
+import { MAX_TEXTO } from '@/lib/validation'
 
 type TipoValidacion = 'email' | 'telefono' | 'texto'
 
@@ -18,40 +20,12 @@ type Props = {
   onEnvio: (valor: string) => void
 }
 
-const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const REGEX_TELEFONO = /^\+?[1-9][\d\s\-()+]{5,17}$/
-
-const esValidoTelefono = (v: string) => {
-  if (!REGEX_TELEFONO.test(v)) return false
-  const soloDigitos = v.replace(/\D/g, '')
-  return soloDigitos.length >= 7 && soloDigitos.length <= 15
-}
-
-function validar(valor: string, tipo?: TipoValidacion): string | null {
-  if (!valor.trim()) return 'Por favor, escribe tu respuesta.'
-  if (tipo === 'email' && !REGEX_EMAIL.test(valor.trim())) {
-    return 'El formato del email no es válido (ej: nombre@correo.com).'
-  }
-  if (tipo === 'telefono' && !esValidoTelefono(valor.trim())) {
-    return 'El teléfono debe incluir el prefijo de país (ej: +54 11 1234-5678).'
-  }
-  return null
-}
-
 export function GinaInput({ validacion, placeholder, deshabilitado, onEnvio }: Props) {
   const [valor, setValor] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  // Enfocar automáticamente el input cuando aparece
-  useEffect(() => {
-    if (!deshabilitado) {
-      inputRef.current?.focus()
-    }
-  }, [deshabilitado])
 
   function intentarEnviar() {
-    const errorMsg = validar(valor, validacion)
+    const errorMsg = errorDeTexto(valor, validacion)
     if (errorMsg) {
       setError(errorMsg)
       return
@@ -81,7 +55,7 @@ export function GinaInput({ validacion, placeholder, deshabilitado, onEnvio }: P
       <div className="flex items-center gap-2">
         <div className="flex-1">
           <input
-            ref={inputRef}
+            data-foco={deshabilitado ? undefined : ''}
             type={validacion === 'email' ? 'email' : validacion === 'telefono' ? 'tel' : 'text'}
             value={valor}
             onChange={(e) => {
@@ -90,6 +64,7 @@ export function GinaInput({ validacion, placeholder, deshabilitado, onEnvio }: P
             }}
             onKeyDown={onKeyDown}
             disabled={deshabilitado}
+            maxLength={MAX_TEXTO}
             placeholder={placeholderTexto}
             aria-label={
               validacion === 'email'

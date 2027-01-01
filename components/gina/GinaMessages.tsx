@@ -15,12 +15,14 @@ import React, { useEffect, useRef, useMemo } from 'react'
 import { motion } from 'motion/react'
 import { GinaButtons } from './GinaButtons'
 import { fadeUp } from '@/lib/motion/variants'
-import type { Opcion } from '@/lib/gina/flowEngine'
+import type { Enlace, Opcion } from '@/lib/gina/flowEngine'
 
 export type Mensaje = {
   id: string
   de: 'gina' | 'usuario'
   texto: string
+  /** Enlace que se muestra dentro de la burbuja, debajo del texto */
+  enlace?: Enlace
   /** ID del paso al que pertenece este mensaje — permite truncar el historial al editar */
   pasoId?: string
   /** Solo en mensajes de usuario: clave de sesion.respuestas que seteó este paso */
@@ -168,6 +170,19 @@ export function GinaMessages({
               }}
             >
               {msg.texto}
+              {msg.enlace && (
+                // Pestaña nueva: abrirlo encima sacaría a la persona de la conversación.
+                <a
+                  href={msg.enlace.href}
+                  target="_blank"
+                  rel="noopener"
+                  className="mt-2 block font-semibold underline underline-offset-2 hover:no-underline"
+                  style={{ color: 'var(--color-mar)' }}
+                >
+                  {msg.enlace.texto}
+                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
+                </a>
+              )}
             </div>
           )}
         </motion.div>
@@ -184,12 +199,15 @@ export function GinaMessages({
             <SparklesIcon className="w-4 h-4" style={{ color: 'var(--color-laton-claro)' }} />
           </div>
           <div
-            className="px-4 py-3 rounded-2xl rounded-tl-none"
+            role="img"
+            aria-label="Gina está escribiendo"
+            tabIndex={-1}
+            data-foco=""
+            className="px-4 py-3 rounded-2xl rounded-tl-none outline-none"
             style={{
               backgroundColor: 'var(--color-blanco)',
               boxShadow: 'var(--dz-shadow-sm)',
             }}
-            aria-label="Gina está escribiendo"
           >
             <span className="flex gap-1">
               {[0, 1, 2].map((i) => (
@@ -210,9 +228,11 @@ export function GinaMessages({
       {/* Botones de opciones — inline, alineados con el texto del mensaje de Gina */}
       {mostrarBotones && (
         <div
-          className="pl-9 mt-1"
+          className="pl-9 mt-1 outline-none"
           role="group"
           aria-label="Opciones de respuesta"
+          tabIndex={-1}
+          data-foco=""
         >
           <GinaButtons
             inline

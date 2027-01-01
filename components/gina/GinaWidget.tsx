@@ -26,6 +26,18 @@ function obtenerPrimerPaso(): Paso {
   return obtenerPaso('bienvenida')
 }
 
+function mensajesIniciales(): Mensaje[] {
+  const primerPaso = obtenerPrimerPaso()
+  return [
+    {
+      id: generarId(),
+      de: 'gina',
+      texto: personalizarTexto(primerPaso.texto, ''),
+      pasoId: primerPaso.id,
+    },
+  ]
+}
+
 // ── Componente ─────────────────────────────────────────────────────────────
 
 export function GinaWidget() {
@@ -33,18 +45,10 @@ export function GinaWidget() {
   const [abierto, setAbierto] = useState(false)
   const [sesion, setSesion] = useState<GinaSession>(crearSesion)
   const [pasoActual, setPasoActual] = useState<Paso>(obtenerPrimerPaso)
-  const [mensajes, setMensajes] = useState<Mensaje[]>(() => {
-    // Inicializar con el primer mensaje de Gina (lazy initializer — evita useEffect innecesario)
-    const primerPaso = obtenerPrimerPaso()
-    return [
-      {
-        id: generarId(),
-        de: 'gina' as const,
-        texto: personalizarTexto(primerPaso.texto, ''),
-        pasoId: primerPaso.id,
-      },
-    ]
-  })
+  // Inicializar con el primer mensaje de Gina (lazy initializer — evita useEffect innecesario)
+  const [mensajes, setMensajes] = useState<Mensaje[]>(mensajesIniciales)
+  /** Cambia al empezar de cero: como `key`, descarta también el estado interno del chat. */
+  const [conversacion, setConversacion] = useState(0)
 
   const botonCerrarRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -54,10 +58,19 @@ export function GinaWidget() {
   // ── Apertura mediante evento global (permite abrirlo desde cualquier componente) ──
 
   useEffect(() => {
-    function handleOpen() { setAbierto(true) }
+    function handleOpen() {
+      // La anterior ya terminó y se guardó: se empieza una nueva en vez de reabrir la despedida.
+      if (sesion.completado) {
+        setSesion(crearSesion())
+        setPasoActual(obtenerPrimerPaso())
+        setMensajes(mensajesIniciales())
+        setConversacion((n) => n + 1)
+      }
+      setAbierto(true)
+    }
     window.addEventListener('gina:open', handleOpen)
     return () => window.removeEventListener('gina:open', handleOpen)
-  }, [])
+  }, [sesion.completado])
 
   // ── Gestión de foco al abrir/cerrar ──
   //
@@ -261,6 +274,7 @@ export function GinaWidget() {
 
         {/* Conversación — historial, flujo y lógica de edición */}
         <GinaConversation
+          key={conversacion}
           sesion={sesion}
           setSesion={setSesion}
           pasoActual={pasoActual}
