@@ -147,8 +147,8 @@ let _logoSrc: string | null = null
 function getLogoSrc(): string {
   if (_logoSrc !== null) return _logoSrc
   try {
-    const buf = readFileSync(join(process.cwd(), 'public', 'Logo TLG.jpeg'))
-    _logoSrc = `data:image/jpeg;base64,${buf.toString('base64')}`
+    const buf = readFileSync(join(process.cwd(), 'public', 'images', 'aldaba-tlg.png'))
+    _logoSrc = `data:image/png;base64,${buf.toString('base64')}`
   } catch {
     _logoSrc = ''
   }
@@ -181,8 +181,8 @@ const S = StyleSheet.create({
     paddingHorizontal: 64,
   },
   coverLogo: {
-    width: 140,
-    height: 90,
+    width: 100,
+    height: 112,
     marginBottom: 36,
   },
   coverBar: {
@@ -207,11 +207,12 @@ const S = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 4,
   },
+  // Sin Cormorant: su "1" se lee como una "I" ("I de enero").
   coverFecha: {
-    fontFamily: 'Cormorant',
-    fontSize: 9,
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 8.5,
     fontWeight: 400,
-    color: C.pizarra,
+    color: C.arena,
     textAlign: 'center',
     marginTop: 32,
   },
@@ -421,6 +422,7 @@ function fechaHoy(): string {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'Europe/Madrid',
   })
 }
 
@@ -472,6 +474,11 @@ function BloqueNota({ item }: { item: NotaEspecial }) {
   )
 }
 
+/** Lo que va junto: si no entra entero al pie de una página, pasa completo a la siguiente. */
+function SinSeparar({ children }: { children: React.ReactNode }) {
+  return <View wrap={false}>{children}</View>
+}
+
 // ─── Documento principal ──────────────────────────────────────────────────────
 
 function PlanDocument({
@@ -485,6 +492,13 @@ function PlanDocument({
   const tramites = getTramites()
   const byFase = groupByFase(planArmado.items)
   const logo = getLogoSrc()
+
+  const bloque = (item: PlanArmado['items'][number], i: number) =>
+    item.tipo === 'tramite' ? (
+      <BloqueTramitePdf key={i} item={item} tramites={tramites} paisOrigen={lead.paisResidencia} />
+    ) : (
+      <BloqueNota key={i} item={item} />
+    )
 
   const ciudadLabel = CIUDADES_LABEL[lead.ciudadDestino] ?? lead.ciudadDestino
   const plazoLabel  = PLAZOS_LABEL[lead.fechaLlegada]   ?? lead.fechaLlegada
@@ -545,39 +559,41 @@ function PlanDocument({
         </View>
 
         {/* Trámites por fase */}
-        <Text style={S.sectionTitle}>Tus trámites paso a paso</Text>
-        <View style={S.sectionLine} />
-
-        {[...byFase.entries()].map(([fase, items]) => (
+        {[...byFase.entries()].map(([fase, [primero, ...resto]], n) => (
           <View key={fase}>
-            <View style={S.phaseBadge}>
-              <Text style={S.phaseBadgeText}>{FASES[fase]}</Text>
-            </View>
-            {items.map((item, i) =>
-              item.tipo === 'tramite' ? (
-                <BloqueTramitePdf key={i} item={item} tramites={tramites} paisOrigen={lead.paisResidencia} />
-              ) : (
-                <BloqueNota key={i} item={item} />
-              )
-            )}
+            <SinSeparar>
+              {n === 0 && (
+                <>
+                  <Text style={S.sectionTitle}>Tus trámites paso a paso</Text>
+                  <View style={S.sectionLine} />
+                </>
+              )}
+              <View style={S.phaseBadge}>
+                <Text style={S.phaseBadgeText}>{FASES[fase]}</Text>
+              </View>
+              {bloque(primero, 0)}
+            </SinSeparar>
+            {resto.map(bloque)}
           </View>
         ))}
 
         {/* Preparación económica y de vivienda */}
-        <Text style={S.sectionTitle}>Preparación económica y de vivienda</Text>
-        <View style={S.sectionLine} />
-        <Text style={S.subTitle}>Tu colchón para una mudanza tranquila</Text>
-        <Text style={S.bodyText}>
-          Hablemos de un punto importante, {nombre}, y lo hacemos con franqueza porque
-          queremos lo mejor para ti: una mudanza internacional se vive con mucha más calma
-          cuando cuentas con un colchón de ahorro para los primeros meses —la fianza, los
-          primeros alquileres y los gastos de empezar de cero en una ciudad nueva—. Las
-          familias que llegan con ese respaldo preparado encuentran su hogar antes y
-          disfrutan mucho más del proceso.
-        </Text>
+        <SinSeparar>
+          <Text style={S.sectionTitle}>Preparación económica y de vivienda</Text>
+          <View style={S.sectionLine} />
+          <Text style={S.subTitle}>Tu colchón para una mudanza tranquila</Text>
+          <Text style={S.bodyText}>
+            Hablemos de un punto importante, {nombre}, y lo hacemos con franqueza porque
+            queremos lo mejor para ti: una mudanza internacional se vive con mucha más calma
+            cuando cuentas con un colchón de ahorro para los primeros meses —la fianza, los
+            primeros alquileres y los gastos de empezar de cero en una ciudad nueva—. Las
+            familias que llegan con ese respaldo preparado encuentran su hogar antes y
+            disfrutan mucho más del proceso.
+          </Text>
+        </SinSeparar>
         {presupuestoLabel && (
           <Text style={S.bodyText}>
-            Me contaste que tu presupuesto máximo para el alquiler es de {presupuestoLabel}.
+            Nos contaste que tu presupuesto máximo para el alquiler es de {presupuestoLabel}.
             Con ese rango, tener un colchón de 3 a 4 meses de esa cifra te dará una posición
             muy sólida para negociar y firmar un contrato sin prisas.
           </Text>
@@ -588,15 +604,17 @@ function PlanDocument({
           el día que la tengas encaminada, será un placer retomar juntos la búsqueda de
           tu hogar.
         </Text>
-        <Text style={S.subTitle}>Las garantías que pide el mercado</Text>
-        <Text style={S.bodyText}>
-          En España es habitual que se pidan garantías adicionales a quienes llegan de
-          fuera, simplemente porque todavía no tienes un historial local —le ocurre a
-          todo el mundo al principio—.
-        </Text>
+        <SinSeparar>
+          <Text style={S.subTitle}>Las garantías que pide el mercado</Text>
+          <Text style={S.bodyText}>
+            En España es habitual que se pidan garantías adicionales a quienes llegan de
+            fuera, simplemente porque todavía no tienes un historial local —le ocurre a
+            todo el mundo al principio—.
+          </Text>
+        </SinSeparar>
         {garantiasLabel && (
           <Text style={S.bodyText}>
-            Me indicaste que podrías aportar: {garantiasLabel}.{' '}
+            Nos indicaste que podrías aportar: {garantiasLabel}.{' '}
             {garantiasActivas.length >= 2
               ? 'Tener varias opciones disponibles te pone en una posición muy sólida frente a los propietarios.'
               : 'Es un buen punto de partida para la negociación.'}
@@ -609,28 +627,30 @@ function PlanDocument({
           estamos a tu lado.
         </Text>
 
-        {/* Cierre */}
-        <Text style={S.sectionTitle}>Hasta pronto</Text>
-        <View style={S.sectionLine} />
-        <Text style={S.bodyText}>
-          {nombre}, este es tu mapa hacia Galicia. Visto de golpe puede parecer mucho,
-          pero ningún camino se recorre de una sola zancada: paso a paso, en el orden de
-          este plan, vas a llegar. Muchas familias hicieron este mismo viaje antes que tú,
-          y tú también puedes.
-        </Text>
-        {(lead.calificacion === 'potencial' || lead.calificacion === 'potencial-alto') && (
+        {/* Cierre: entero en la misma página, para que la firma no quede sola en la última. */}
+        <SinSeparar>
+          <Text style={S.sectionTitle}>Hasta pronto</Text>
+          <View style={S.sectionLine} />
           <Text style={S.bodyText}>
-            El siguiente paso concreto es una videollamada con un integrante de nuestro
-            equipo, donde revisamos juntos tu situación, resolvemos las dudas que dejó
-            este plan, y nos ponemos a buscar tu hogar en Galicia. Nos vamos a poner en
-            contacto para coordinar tu videollamada y darte acceso a la agenda. Tu nuevo
-            hogar en Galicia te está esperando.
+            {nombre}, este es tu mapa hacia Galicia. Visto de golpe puede parecer mucho,
+            pero ningún camino se recorre de una sola zancada: paso a paso, en el orden de
+            este plan, vas a llegar. Muchas familias hicieron este mismo viaje antes que tú,
+            y tú también puedes.
           </Text>
-        )}
-        <View style={S.firma}>
-          <Text style={S.firmaNombre}>Tu Lugar en Galicia</Text>
-          <Text style={S.firmaWeb}>tulugarengalicia.com</Text>
-        </View>
+          {(lead.calificacion === 'potencial' || lead.calificacion === 'potencial-alto') && (
+            <Text style={S.bodyText}>
+              El siguiente paso concreto es una videollamada con un integrante de nuestro
+              equipo, donde revisamos juntos tu situación, resolvemos las dudas que dejó
+              este plan, y nos ponemos a buscar tu hogar en Galicia. Nos vamos a poner en
+              contacto para coordinar tu videollamada y darte acceso a la agenda. Tu nuevo
+              hogar en Galicia te está esperando.
+            </Text>
+          )}
+          <View style={S.firma}>
+            <Text style={S.firmaNombre}>Tu Lugar en Galicia</Text>
+            <Text style={S.firmaWeb}>tulugarengalicia.com</Text>
+          </View>
+        </SinSeparar>
       </Page>
     </Document>
   )
