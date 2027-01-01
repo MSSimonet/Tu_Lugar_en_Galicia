@@ -397,8 +397,11 @@ export function Header() {
           <nav
             id="mobile-menu"
             aria-label="Navegación móvil"
-            className="xl:hidden flex flex-col"
+            className="xl:hidden flex flex-col overflow-y-auto overscroll-contain [&>*]:shrink-0"
             style={{
+              // El header es sticky: sin tope, en un móvil apaisado (o con zoom al 400%) los
+              // últimos enlaces quedaban fuera de la pantalla y no había forma de llegar a ellos.
+              maxHeight: 'calc(100dvh - 90px)',
               maxWidth: '1440px',
               margin: '0 auto 16px',
               background: 'var(--nav-pastilla)',
@@ -486,7 +489,7 @@ export function Header() {
             {/* Utilidades: tema, separado por una línea */}
             <button
               type="button"
-              onClick={() => { toggleTheme(); setMenuOpen(false) }}
+              onClick={() => { toggleTheme(); setMenuOpen(false); hamburgerRef.current?.focus() }}
               aria-label={isDark ? 'Activar modo claro' : 'Activar modo oscuro'}
               className={focusRing}
               style={{

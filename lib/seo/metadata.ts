@@ -91,7 +91,7 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
   comoFunciona: {
     title: 'Cómo funciona el servicio de relocation en Galicia | Tu Lugar en Galicia',
     description:
-      'Conoce los 6 pasos de nuestro servicio de relocation: desde el primer contacto hasta la entrega de llaves. Transparente, personal y sin sorpresas.',
+      'Conoce los 5 pasos de nuestro servicio de relocation: desde el primer contacto hasta la entrega de llaves. Transparente, personal y sin sorpresas.',
     keywords: [
       'cómo funciona relocation galicia',
       'proceso alquiler emigrantes españa',

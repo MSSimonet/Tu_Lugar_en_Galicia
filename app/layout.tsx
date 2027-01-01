@@ -66,7 +66,8 @@ export default async function RootLayout({
         <MotionProvider>
           <ScrollToTop />
           {!isAdminRoute && <Header />}
-          <main id="main-content" className="flex-1">{children}</main>
+          {/* Cada página del panel trae su propio <main>: no puede haber uno dentro de otro. */}
+          {isAdminRoute ? children : <main id="main-content" className="flex-1">{children}</main>}
           {!isAdminRoute && <Footer />}
           {!isAdminRoute && <GinaWidget />}
         </MotionProvider>

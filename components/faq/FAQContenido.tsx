@@ -21,7 +21,7 @@ export function FAQContenido({ categorias }: { categorias: Categoria[] }) {
         compact
         eyebrow={<Eyebrow tone="hero">Preguntas frecuentes</Eyebrow>}
         title="¿Tienes dudas?"
-        subtitle="Reunimos las preguntas que nos hacen todas las familias antes de arrancar. Si la tuya no está acá, escríbenos"
+        subtitle="Reunimos las preguntas que nos hacen todas las familias antes de arrancar. Si la tuya no está aquí, escríbenos."
       />
 
       {/* Cuerpo — fondo de pagina unico. Sin icono animado por ahora. */}
@@ -81,7 +81,7 @@ export function FAQContenido({ categorias }: { categorias: Categoria[] }) {
           </h2>
           <div className="flex justify-center">
             <GinaButton
-              className="inline-flex items-center justify-center px-[var(--space-8)] py-[var(--space-4)] text-[var(--text-sm)] font-bold uppercase tracking-[0.10em] transition-brand focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="inline-flex items-center justify-center px-[var(--space-8)] py-[var(--space-4)] [font-size:var(--text-sm)] font-bold uppercase tracking-[0.10em] transition-brand focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{
                 fontFamily: 'var(--font-dz-ui)',
                 borderRadius: '999px',

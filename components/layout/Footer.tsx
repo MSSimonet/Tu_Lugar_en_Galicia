@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { SITE_NAME } from '@/lib/config/site'
+import { FACEBOOK_URL, INSTAGRAM_URL, SITE_NAME } from '@/lib/config/site'
 
 const serviceLinks = [
   { label: 'Cómo funciona',       href: '/como-funciona' },
@@ -147,10 +147,7 @@ export function Footer() {
       <div style={{ height: '1px', background: 'var(--color-laton-borde)', opacity: 0.7 }} />
 
       {/* ── Cuerpo principal ─────────────────────────────── */}
-      <div
-        className="mx-auto max-w-7xl"
-        style={{ padding: '3.5rem 5rem 3rem' }}
-      >
+      <div className="mx-auto max-w-7xl px-6 pt-14 pb-12 md:px-20">
         <div className="grid grid-cols-1 gap-8 md:gap-8 lg:gap-10 md:grid-cols-[2.1fr_1.1fr_1.1fr_1.5fr]">
 
           {/* ── Columna 1 — Marca ────────────────────────── */}
@@ -272,7 +269,7 @@ export function Footer() {
               {/* C2: RRSS — íconos en una sola fila, prolijo */}
               <div className="flex items-center gap-4" style={{ marginTop: '0.15rem' }}>
                 <a
-                  href="https://www.instagram.com/tulugarengalicia/"
+                  href={INSTAGRAM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Tu Lugar en Galicia en Instagram (abre en nueva pestaña)"
@@ -289,7 +286,7 @@ export function Footer() {
                   <InstagramIcon />
                 </a>
                 <a
-                  href="https://www.facebook.com/p/Tu-lugar-en-Galicia-100075983977059/"
+                  href={FACEBOOK_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Tu Lugar en Galicia en Facebook (abre en nueva pestaña)"
@@ -312,6 +309,7 @@ export function Footer() {
       <div style={{ borderTop: '1px solid var(--color-footer-border)' }}>
         <div
           className="mx-auto max-w-7xl flex flex-col gap-1 text-center md:flex-row md:justify-between md:items-center md:text-left"
+          // 5rem también en el móvil: deja libre la esquina del botón de Gina.
           style={{ padding: '0.95rem 5rem' }}
         >
           <p

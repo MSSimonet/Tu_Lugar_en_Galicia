@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Image from 'next/image'
 import { motion } from 'motion/react'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { fadeUp } from '@/lib/motion/variants'
@@ -18,29 +19,25 @@ export default function ComoFuncionaStepper() {
   const [hovered,  setHovered]  = useState<number | null>(null)
   const active = hovered ?? selected
 
-  const selectedRef = useRef(0)
-  const pausedRef   = useRef(false)
+  // Elegir un paso detiene el avance para siempre: es la forma de pararlo que pide WCAG 2.2.2.
+  // Pasar el mouse por encima solo lo pausa mientras está ahí.
+  const [automatico, setAutomatico] = useState(true)
+  const pausedRef = useRef(false)
 
   useEffect(() => {
     // Con reduced-motion activo no se auto-avanza: el crossfade de imágenes cada 4,2s
     // es exactamente el tipo de movimiento que esa preferencia pide evitar (A3.3).
     // La navegación manual (click en cada paso) sigue funcionando igual.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!automatico || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = setInterval(() => {
-      if (!pausedRef.current) {
-        const next = (selectedRef.current + 1) % data.length
-        selectedRef.current = next
-        setSelected(next)
-      }
+      if (!pausedRef.current) setSelected(n => (n + 1) % data.length)
     }, INTERVAL_MS)
     return () => clearInterval(id)
-  }, [])
+  }, [automatico])
 
   function pick(i: number) {
-    selectedRef.current = i
     setSelected(i)
-    pausedRef.current = true
-    setTimeout(() => { pausedRef.current = false }, 8000)
+    setAutomatico(false)
   }
 
   return (
@@ -60,8 +57,6 @@ export default function ComoFuncionaStepper() {
       .cf-slide {
         position: absolute;
         inset: 0;
-        background-size: cover;
-        background-position: center;
         border-radius: 8px;
         overflow: hidden;
         opacity: 0;
@@ -111,6 +106,9 @@ export default function ComoFuncionaStepper() {
         /* Altura natural en mobile: con el alto fijo + overflow hidden, el paso 05
            quedaba cortado e inaccesible en 375×812 (auditoría 2026-07-19, A1.1). */
         .stepper-wrapper { height: auto !important; overflow: visible !important; }
+        /* Acá las filas miden lo que su texto (en escritorio se reparten el alto): sin este
+           aire, el texto de un paso queda pegado a la línea del siguiente. */
+        .cf-fila { padding-block: 14px; }
       }
     `}</style>
     <div
@@ -130,6 +128,7 @@ export default function ComoFuncionaStepper() {
       }}
       onMouseEnter={() => { pausedRef.current = true }}
       onMouseLeave={() => { pausedRef.current = false; setHovered(null) }}
+      onFocus={() => setAutomatico(false)}
     >
 
       {/* ── Columna izquierda (47%) — imagen ─────────────────────── */}
@@ -155,8 +154,18 @@ export default function ComoFuncionaStepper() {
             key={i}
             className={i === active ? 'cf-slide cf-slide-activa' : 'cf-slide'}
             aria-hidden={i !== active}
-            style={{ backgroundImage: `url(${d.imagen})` }}
-          />
+          >
+            {/* next/image y no background-image: los originales suman 12 MB. El 1px es para el
+                teléfono, donde esta columna no se muestra. */}
+            <Image
+              src={d.imagen}
+              alt=""
+              fill
+              sizes="(max-width: 767px) 1px, 42vw"
+              priority={i === 0}
+              className="object-cover"
+            />
+          </div>
         ))}
 
         {/* Contador de fracción vertical (paso actual sobre total), tomado de la
@@ -275,7 +284,7 @@ export default function ComoFuncionaStepper() {
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered(null)}
                 aria-pressed={i === selected}
-                className="focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dz-accent)]"
+                className="cf-fila focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dz-accent)]"
                 style={{
                   flex: 1,
                   display: 'flex',
@@ -335,7 +344,7 @@ export default function ComoFuncionaStepper() {
                   <span style={{
                     display: 'block',
                     fontFamily: 'var(--font-dz-ui)',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     letterSpacing: '0.14em',
                     textTransform: 'uppercase',
@@ -346,10 +355,10 @@ export default function ComoFuncionaStepper() {
                   }}>
                     {d.duracion}
                   </span>
-                  {/* <h3> real, no <div>: los 5 pasos son contenido de la página y antes
+                  {/* <h2> real, no <div>: los 5 pasos son contenido de la página y antes
                       no existían en el árbol de headings (auditoría, §5). El peso sigue
                       alternando activo/inactivo — es señal de estado, no de jerarquía. */}
-                  <h3 className={isAct ? 'cf-titulo-activo' : undefined} style={{
+                  <h2 className={isAct ? 'cf-titulo-activo' : undefined} style={{
                     fontFamily: 'var(--font-dz-display)',
                     fontSize: 'var(--dz-text-h3)',
                     fontWeight: isAct ? 'var(--dz-weight-h3)' : 500,
@@ -359,7 +368,7 @@ export default function ComoFuncionaStepper() {
                     margin: 0,
                   }}>
                     {d.titulo}
-                  </h3>
+                  </h2>
                   <div style={{
                     fontFamily: 'var(--font-dz-ui)',
                     fontSize: '14px',

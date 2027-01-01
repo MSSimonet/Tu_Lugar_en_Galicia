@@ -13,7 +13,7 @@ export default function SantiagoDeCompostelaCiudadPage() {
       videoSrc="/videos/Santiago.mp4"
       posterSrc="/images/ciudades/card_santiago.jpg"
       descripcionCorta="Ciudad universitaria, patrimonio mundial y capital de Galicia. Más tranquila que Vigo o A Coruña, con una calidad de vida difícil de igualar."
-      descripcionLarga="Santiago es la capital de Galicia y una de las ciudades más bien conservadas de Europa. Tiene universidad pública grande, excelentes centros de salud, buena red de transporte y una vida cultural activa todo el año. Para familias que no necesitan la intensidad de una ciudad grande, Santiago ofrece algo difícil de encontrar: escala humana con infraestructura completa."
+      descripcionLarga="Santiago es la capital de Galicia y una de las ciudades mejor conservadas de Europa. Tiene universidad pública grande, excelentes centros de salud, buena red de transporte y una vida cultural activa todo el año. Para familias que no necesitan la intensidad de una ciudad grande, Santiago ofrece algo difícil de encontrar: escala humana con infraestructura completa."
       descripcionLarga2="El mercado de alquiler en Santiago es más pequeño que en Vigo o A Coruña — lo que significa menos oferta, pero también menos competencia. Los pisos cerca del centro histórico son muy cotizados; los barrios residenciales exteriores ofrecen más espacio por el mismo precio."
       barrios={[
         { nombre: 'Ensanche (Zona Nueva)', descripcion: 'Céntrico, comercial y con muchísima vida estudiantil y cultural. La zona más dinámica y mejor comunicada para el día a día.' },
@@ -38,7 +38,7 @@ export default function SantiagoDeCompostelaCiudadPage() {
         },
         {
           pregunta: '¿Cómo es el sistema educativo para niños en Santiago?',
-          respuesta: 'Muy sólido. Hay colegios públicos, concertados y privados de buena calidad. Algunos centros tienen programas bilingües español-inglés. La proximidad a la universidad genera un ambiente cultural estimulante para los chicos.',
+          respuesta: 'Muy sólido. Hay colegios públicos, concertados y privados de buena calidad. Algunos centros tienen programas bilingües español-inglés. La proximidad a la universidad genera un ambiente cultural estimulante para los niños.',
         },
         {
           pregunta: '¿Llueve mucho en Santiago?',

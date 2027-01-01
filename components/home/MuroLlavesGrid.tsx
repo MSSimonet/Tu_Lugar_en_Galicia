@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { getImageProps } from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // Grilla infinita arrastrable — reemplaza al marquee horizontal. Portado desde
 // galicia-world-grid.html (referencia del usuario), adaptado a React/TS y a los
@@ -107,6 +108,11 @@ function calcularGeometria(ancho: number, altoMax: number): GeometriaGrilla {
 const TEXTURA_PAPEL_URL =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E\")";
 
+/** Versión liviana de una foto para su celda: los originales son de 2000px y pesan unos 350 KB. */
+function miniatura(src: string) {
+  return getImageProps({ src, alt: "", width: 300, height: 375, sizes: `${ANCHO_CELDA_OBJETIVO}px` }).props;
+}
+
 function mod(n: number, m: number): number {
   return ((n % m) + m) % m;
 }
@@ -121,30 +127,56 @@ function rotacionParaCelda(col: number, row: number): number {
   return frac * 12 - 6; // -6..+6
 }
 
+function VistaAmpliada({ foto, onCerrar }: { foto: FotoMuroLlaves; onCerrar: () => void }) {
+  const [cargada, setCargada] = useState(false);
+
+  // Se cierra sola a los 3s de VERSE, no de abrirse: la foto original se pide recién acá y con
+  // mala conexión tarda.
+  useEffect(() => {
+    if (!cargada) return;
+    const timer = setTimeout(onCerrar, PANEL_AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [cargada, onCerrar]);
+
+  // Escape para cerrar: es lo que se espera de cualquier vista superpuesta y
+  // era la única forma de cerrarla sin mouse (auditoría 2026-07-25, M5).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCerrar();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCerrar]);
+
+  return (
+    <div
+      className="mlg-panel"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCerrar();
+      }}
+    >
+      <button type="button" className="mlg-panel-close" onClick={onCerrar} aria-label="Cerrar vista ampliada">
+        ✕
+      </button>
+      {/* eslint-disable-next-line @next/next/no-img-element -- con width/height (next/image) la sombra y las esquinas quedarían en la caja, no en la foto */}
+      <img
+        src={foto.src}
+        alt={foto.alt}
+        className="mlg-panel-img"
+        onLoad={() => setCargada(true)}
+        onError={() => setCargada(true)}
+      />
+    </div>
+  );
+}
+
 export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const planeRef = useRef<HTMLDivElement>(null);
   const [panelFoto, setPanelFoto] = useState<FotoMuroLlaves | null>(null);
 
-  // Vista ampliada por doble click: se cierra sola a los 3s exactos. El timer se
-  // reinicia/cancela si panelFoto cambia (otro doble click) o se cierra a mano
-  // (botón/backdrop) antes de tiempo — evita que un timer viejo cierre un panel
-  // que ya no corresponde a esa apertura.
-  useEffect(() => {
-    if (!panelFoto) return;
-    const timer = setTimeout(() => setPanelFoto(null), PANEL_AUTO_CLOSE_MS);
-    // Escape para cerrar: es lo que se espera de cualquier vista superpuesta y
-    // era la única forma de cerrarla sin mouse (auditoría 2026-07-25, M5).
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPanelFoto(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [panelFoto]);
+  const cerrarPanel = useCallback(() => setPanelFoto(null), []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -170,15 +202,7 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
     let velY = 0;
     let rafId: number | null = null;
     const pool = new Map<string, HTMLDivElement>();
-
-    function fotoParaCelda(col: number, row: number): FotoMuroLlaves {
-      const n = mod(col * 7 + row * 13, fotos.length);
-      return fotos[n];
-    }
-
-    function abrirPanel(foto: FotoMuroLlaves) {
-      setPanelFoto(foto);
-    }
+    const miniaturas = fotos.map((foto) => miniatura(foto.src));
 
     /** Vuelca la geometría al DOM: tamaño de celda vía variables CSS (el marco y
      *  el viñeteado se derivan de ellas con calc), alto de la ventana, y la
@@ -213,7 +237,7 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
           const key = `${c},${r}`;
           needed.add(key);
           if (!pool.has(key)) {
-            const foto = fotoParaCelda(c, r);
+            const n = mod(c * 7 + r * 13, fotos.length);
             const el = document.createElement("div");
             el.className = "mlg-tile";
             el.style.transform = `translate3d(${c * pasoX}px, ${r * pasoY}px, 0)`;
@@ -223,14 +247,17 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
             polaroid.style.setProperty("--rot", `${rotacionParaCelda(c, r)}deg`);
 
             const img = document.createElement("img");
-            img.src = foto.src;
             img.alt = ""; // decorativo — se repite al reciclar celdas; el contenido real vive en el <ul> sr-only de abajo
-            img.loading = "lazy";
             img.className = "mlg-tile-img";
+            // src al final: asignarlo ya dispara la descarga, con lo que haya puesto hasta ahí.
+            img.loading = "lazy";
+            img.sizes = miniaturas[n].sizes ?? "";
+            img.srcset = miniaturas[n].srcSet ?? "";
+            img.src = miniaturas[n].src;
             polaroid.appendChild(img);
             el.appendChild(polaroid);
 
-            el.addEventListener("dblclick", () => abrirPanel(foto));
+            el.dataset.foto = String(n);
             plane!.appendChild(el);
             pool.set(key, el);
           }
@@ -292,6 +319,13 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
       rafId = requestAnimationFrame(inertia);
     }
 
+    // Se busca la foto por posición: el arrastre captura el puntero en la ventana, así que el doble
+    // click llega a ella y nunca a la celda.
+    function onDblClick(e: MouseEvent) {
+      const celda = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".mlg-tile");
+      if (celda) setPanelFoto(fotos[Number(celda.dataset.foto)]);
+    }
+
     // Sólo se recalcula si cambió el ANCHO. El alto lo fija la propia grilla, así
     // que un resize vertical (la barra de direcciones del móvil al aparecer y
     // desaparecer) no debe reencuadrar y tirarle el arrastre al usuario.
@@ -309,6 +343,7 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
     viewport.addEventListener("pointermove", onPointerMove);
     viewport.addEventListener("pointerup", endDrag);
     viewport.addEventListener("pointerleave", endDrag);
+    viewport.addEventListener("dblclick", onDblClick);
     window.addEventListener("resize", onResize);
 
     aplicarGeometria();
@@ -318,6 +353,7 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
       viewport.removeEventListener("pointermove", onPointerMove);
       viewport.removeEventListener("pointerup", endDrag);
       viewport.removeEventListener("pointerleave", endDrag);
+      viewport.removeEventListener("dblclick", onDblClick);
       window.removeEventListener("resize", onResize);
       if (rafId !== null) cancelAnimationFrame(rafId);
       pool.forEach((el) => el.remove());
@@ -351,7 +387,10 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
           inset: 0;
           overflow: hidden;
           cursor: grab;
-          touch-action: none;
+          /* pan-y y no none: en el móvil la grilla ocupa casi toda la pantalla y, con none, un
+             dedo que bajaba por la página se quedaba atrapado acá. Vertical desplaza la página;
+             horizontal arrastra la grilla. El mouse no cambia. */
+          touch-action: pan-y;
         }
         .mlg-viewport.mlg-grabbing { cursor: grabbing; }
         .mlg-plane { position: absolute; top: 0; left: 0; width: 0; height: 0; will-change: transform; }
@@ -461,25 +500,7 @@ export function MuroLlavesGrid({ fotos }: { fotos: FotoMuroLlaves[] }) {
         <div ref={planeRef} className="mlg-plane" />
       </div>
 
-      {panelFoto && (
-        <div
-          className="mlg-panel"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPanelFoto(null);
-          }}
-        >
-          <button
-            type="button"
-            className="mlg-panel-close"
-            onClick={() => setPanelFoto(null)}
-            aria-label="Cerrar vista ampliada"
-          >
-            ✕
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element -- vista ampliada de una imagen ya cargada por el tile; next/image no aporta nada acá */}
-          <img src={panelFoto.src} alt={panelFoto.alt} className="mlg-panel-img" />
-        </div>
-      )}
+      {panelFoto && <VistaAmpliada key={panelFoto.src} foto={panelFoto} onCerrar={cerrarPanel} />}
 
       {/* Contenido accesible real — las celdas recicladas del fondo son decorativas
           (aria-hidden). Además de nombrar cada foto, ahora cada entrada es un

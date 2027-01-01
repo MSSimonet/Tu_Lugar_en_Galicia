@@ -75,7 +75,7 @@ export default function LoQueNoSomos() {
               background: 'var(--lqns-dot)', flexShrink: 0, display: 'inline-block',
             }} />
             <span style={{
-              fontSize: '11px', fontWeight: 700, color: 'var(--lqns-badge-text)',
+              fontSize: '12px', fontWeight: 700, color: 'var(--lqns-badge-text)',
               letterSpacing: '0.18em', textTransform: 'uppercase' as const,
               border: '1px solid var(--lqns-badge-border)',
               borderRadius: '2px', padding: '2px 8px',
@@ -134,7 +134,7 @@ function Card({ title, body }: { title: string; body: string }) {
     >
       <span style={{
         fontFamily: 'var(--font-dz-ui)',
-        fontSize: '10px', fontWeight: 700, color: 'var(--lqns-num)',
+        fontSize: '12px', fontWeight: 700, color: 'var(--lqns-num)',
         letterSpacing: '0.16em', display: 'block', marginBottom: '10px',
       }}>
         NO somos

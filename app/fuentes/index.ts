@@ -16,8 +16,9 @@ import localFont from 'next/font/local'
  * En los componentes, usar siempre var(--font-*): el nombre real ('Inter', 'Cormorant Garamond')
  * ya no existe como familia.
  *
- * preload: false en las tres familias que solo existen como fallback dentro de un token: sin él
- * se descargarían en cada visita para no usarse (auditoría 2026-07-25, I6).
+ * preload: false en las tres familias que solo existen como fallback dentro de un token y en todos
+ * los latin-ext: sin él se descargarían en cada visita para no usarse (auditoría 2026-07-25, I6).
+ * Un nombre con un carácter que latin no trae ("Łukasz") pide su latin-ext en ese momento.
  */
 
 // Plus Jakarta Sans. Solo fallback de --font-ui.
@@ -68,7 +69,7 @@ const cormorantExt = localFont({
   ],
   variable: '--font-cormorant-ext',
   display: 'swap',
-  preload: true,
+  preload: false,
   adjustFontFallback: false,
   declarations: [
     { prop: 'font-family', value: 'cormorant' },
@@ -122,7 +123,7 @@ const unboundedExt = localFont({
   ],
   variable: '--font-unbounded-ext',
   display: 'swap',
-  preload: true,
+  preload: false,
   adjustFontFallback: false,
   declarations: [
     { prop: 'font-family', value: 'unbounded' },
@@ -149,7 +150,7 @@ const interExt = localFont({
   ],
   variable: '--font-inter-ext',
   display: 'swap',
-  preload: true,
+  preload: false,
   adjustFontFallback: false,
   declarations: [
     { prop: 'font-family', value: 'inter' },
@@ -178,7 +179,7 @@ const playfairExt = localFont({
   ],
   variable: '--font-playfair-ext',
   display: 'swap',
-  preload: true,
+  preload: false,
   adjustFontFallback: false,
   declarations: [
     { prop: 'font-family', value: 'playfair' },

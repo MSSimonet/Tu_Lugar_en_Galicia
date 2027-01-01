@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useReducedMotion } from '@/lib/motion/useReducedMotion'
 
 interface UseVideoPauseToggle {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -14,11 +15,12 @@ interface UseVideoPauseToggle {
  */
 export function useVideoPauseToggle(): UseVideoPauseToggle {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [isPlaying, setIsPlaying] = useState(
-    () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  const menosMovimiento = useReducedMotion()
+  /** `null` mientras nadie tocó el botón: ahí manda la preferencia del sistema. */
+  const [eleccion, setEleccion] = useState<boolean | null>(null)
+  const isPlaying = eleccion ?? !menosMovimiento
 
-  // Sincroniza el <video> con el estado inicial (external system, no setState acá)
+  // El <video> arranca solo por `autoPlay`; si no corresponde que se mueva, se lo detiene.
   useEffect(() => {
     if (!isPlaying) videoRef.current?.pause()
   }, [isPlaying])
@@ -28,10 +30,10 @@ export function useVideoPauseToggle(): UseVideoPauseToggle {
     if (!video) return
     if (video.paused) {
       void video.play()
-      setIsPlaying(true)
+      setEleccion(true)
     } else {
       video.pause()
-      setIsPlaying(false)
+      setEleccion(false)
     }
   }
 

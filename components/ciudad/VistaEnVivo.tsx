@@ -67,7 +67,7 @@ export function VistaEnVivo({ descripcionUbicacion }: VistaEnVivoProps) {
           position: 'absolute', bottom: 10, left: 10, right: 10,
           pointerEvents: 'none',
         }}>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 1 }}>Vista desde</div>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 1 }}>Vista desde</div>
           <div style={{ fontSize: '0.85rem', color: 'white', fontWeight: 500 }}>{descripcionUbicacion}</div>
         </div>
       )}
