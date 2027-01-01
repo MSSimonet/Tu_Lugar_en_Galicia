@@ -1,22 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
-// Hashes SHA-256 de los <script> inline estáticos (JSON-LD + script de tema).
-// El script de tema también recibe el nonce dinámico desde layout.tsx — los hashes
-// quedan como fallback para navegadores sin soporte de nonce (CSP nivel 1).
-// Si se edita el texto de alguno de estos scripts, recalcular su hash o el
-// navegador lo bloqueará silenciosamente (violación CSP en consola).
-const INLINE_SCRIPT_HASHES = [
-  "'sha256-edYg9fl05ovKB+T26P9DMd3yq6CIIJHZWwUg9FA7RTI='", // app/layout.tsx — script de tema
-  "'sha256-D6OU0n76o3oia0DoRGnz4iTMPdRK/g6+BrT3Hgt0ckM='", // app/page.tsx — localBusinessSchema
-  "'sha256-6h87612lImx4Fr21J9FjdmL2CAW9sx7nW11lyuFOLsg='", // app/como-funciona/page.tsx — serviceSchema
-  "'sha256-1ufvVU5bMgI8WxxGfjT0d6fy4F+nOdBtDMvLySZU3nA='", // app/faq/page.tsx — faqSchema
-  "'sha256-cF0u/u2vllNGxdaGy96XQAjVlJMZy/HlI1bQG1D3enE='", // ciudades/vigo — faqSchema
-  "'sha256-Fs2V+FE6G5LNnzevO3JSBT/bglL99gLK+3z45PVcCa4='", // ciudades/a-coruna — faqSchema
-  "'sha256-9SDn+KQYgJq68dFduZgm2XKxAYgTeJm7SIUN2EfI0J4='", // ciudades/lugo — faqSchema
-  "'sha256-0Dtu2XL9B+FtdogvyZoRycaW7o5mrViTbH2laqjbhk8='", // ciudades/pontevedra — faqSchema
-  "'sha256-vKxaNcvBUyM57hJDfsI6keY5bWEfU28mdT21jXGvlhE='", // ciudades/santiago-de-compostela — faqSchema
-].join(' ')
+// Hash SHA-256 del script de tema de app/layout.tsx. Ese script también recibe el nonce dinámico:
+// el hash queda como respaldo para navegadores sin soporte de nonce (CSP nivel 1). Si se edita el
+// texto del script, hay que recalcularlo.
+//
+// Los JSON-LD no van acá: son datos, el navegador no los ejecuta y la CSP no los bloquea
+// (comprobado el 2026-12-31 con uno cuyo hash no estaba en la lista).
+const HASH_SCRIPT_DE_TEMA = "'sha256-edYg9fl05ovKB+T26P9DMd3yq6CIIJHZWwUg9FA7RTI='"
 
 export async function middleware(req: NextRequest) {
   // Un nonce criptográfico por request. Next.js NO lee 'x-nonce': para estampar el nonce en
@@ -40,10 +31,9 @@ export async function middleware(req: NextRequest) {
     "default-src 'self'",
     // 'nonce-{nonce}': cubre el script anti-flash (layout.tsx) y todos los
     // __next_f.push(...) de hidratación RSC que Next.js genera por request.
-    // Los hashes quedan como fallback para browsers sin soporte de nonce (CSP1).
     // 'unsafe-eval' solo en dev: React usa eval() en desarrollo para reconstruir
     // call stacks. En producción React nunca usa eval() — Vercel deploy es seguro.
-    `script-src 'self' 'nonce-${nonce}' ${process.env.NODE_ENV === 'development' ? "'unsafe-eval' " : ''}${INLINE_SCRIPT_HASHES} https://app.cal.com`,
+    `script-src 'self' 'nonce-${nonce}' ${process.env.NODE_ENV === 'development' ? "'unsafe-eval' " : ''}${HASH_SCRIPT_DE_TEMA} https://app.cal.com`,
     // style-src mantiene 'unsafe-inline': el proyecto usa atributos style={{}}
     // de forma masiva (cientos de usos); los hashes/nonces de CSP no cubren
     // atributos style="", solo <style> como elemento — migrarlo requeriría
