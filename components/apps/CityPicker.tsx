@@ -21,7 +21,7 @@ export function CityPicker({ seleccionada, onSelect }: Props) {
             style={{
               borderRadius: 'var(--dz-radius-card)',
               border: `2px solid ${activa ? 'var(--au-accent)' : 'var(--au-border-strong)'}`,
-              backgroundColor: activa ? 'color-mix(in srgb, var(--au-accent) 12%, transparent)' : 'var(--au-card)',
+              backgroundColor: activa ? 'color-mix(in srgb, var(--au-accent) 8%, transparent)' : 'var(--au-card)',
               outlineColor: 'var(--au-accent)',
             }}
           >

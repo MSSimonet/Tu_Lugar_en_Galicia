@@ -27,7 +27,7 @@ export function SeccionAcordeon({ label, apps, abiertaPorDefecto = false }: Prop
           >
             {label}
           </h2>
-          <span className="text-[10.5px] font-semibold tracking-[0.06em]" style={{ color: 'var(--au-accent-text)' }}>
+          <span className="text-[12px] font-semibold tracking-[0.06em]" style={{ color: 'var(--au-accent-text)' }}>
             {apps.length}
           </span>
         </span>

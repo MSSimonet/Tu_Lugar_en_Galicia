@@ -22,7 +22,7 @@ export function SeccionEmergencias() {
           >
             Números de emergencia
           </h2>
-          <span className="text-[10.5px] font-semibold tracking-[0.06em]" style={{ color: 'var(--au-accent-text)' }}>
+          <span className="text-[12px] font-semibold tracking-[0.06em]" style={{ color: 'var(--au-accent-text)' }}>
             {NUMEROS_EMERGENCIA.length}
           </span>
         </span>
@@ -39,24 +39,26 @@ export function SeccionEmergencias() {
         style={{ borderTop: '1px solid var(--au-border)' }}
       >
         {NUMEROS_EMERGENCIA.map((num) => (
-          <div
+          // Enlace `tel:` para que desde el móvil se marque con un toque. El número va a la vista de
+          // los lectores de pantalla: con aria-hidden se oía "Bomberos" y nunca el 080.
+          <a
             key={num.numero}
-            className="flex items-center gap-2.5 rounded-full py-2 pl-2 pr-3.5"
-            style={{ backgroundColor: 'rgba(58,110,196,0.1)', border: '1px solid rgba(58,110,196,0.3)' }}
+            href={`tel:${num.numero}`}
+            className="flex items-center gap-2.5 rounded-full py-2 pl-2 pr-3.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{ backgroundColor: 'rgba(58,110,196,0.1)', border: '1px solid rgba(58,110,196,0.3)', outlineColor: 'var(--au-accent)' }}
           >
             <span
-              aria-hidden="true"
               className="au-emerg-pulse flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full"
               style={{ backgroundColor: '#3a6ec4' }}
             >
-              <span className="text-[11.5px] font-bold text-white" style={{ fontFamily: 'var(--font-au-display)' }}>
+              <span className="text-[12px] font-bold text-white" style={{ fontFamily: 'var(--font-au-display)' }}>
                 {num.numero}
               </span>
             </span>
-            <span className="whitespace-nowrap text-xs" style={{ color: 'var(--au-hero-body)' }}>
+            <span className="whitespace-nowrap text-xs" style={{ color: 'var(--au-text)' }}>
               {num.servicio}
             </span>
-          </div>
+          </a>
         ))}
       </div>
     </details>
