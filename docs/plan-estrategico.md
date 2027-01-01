@@ -52,7 +52,7 @@ Este plan lo armamos a tu medida, con todo lo que nos contaste. Piénsalo como e
 | **Residencia / TIE / NIE ya aprobado** *(value: `residencia-aprobada`)* | `[11]` Toma de huellas + TIE (si aún no la tiene físicamente). Más adelante: `[12]` Renovación cuando corresponda. |
 | **En trámite de visado o residencia** *(value: `en-tramite`)* | `[5]` Visado tipo D · `[6]` Declaración de entrada (si aplica) · `[7]` NIE · `[11]` Toma de huellas + TIE. |
 | **Entraré como turista** *(value: `turista`)* | Caso a analizar. Vía habitual: `[5]` Visado/autorización desde España (p. ej. Nómada Digital) · `[7]` NIE · `[11]` TIE. Nota interna: limita opciones; se estudia en videollamada. |
-| **Tengo o estoy tramitando la nacionalidad española** *(value: `nacionalidad-en-tramite`)* | Ya reside legalmente: mantiene su residencia actual (`[12]` Renovación si está por vencer). Al **obtener** la nacionalidad → `[16]` Certificado de Concordancia (enlaza su historial de NIE con el nuevo DNI) · `[46]`/`[47]` primer DNI. *Usa trámites ya existentes; no requiere ficha nueva.* |
+| **Tengo o estoy tramitando la nacionalidad española** *(value: `nacionalidad-en-tramite`)* | Ya reside legalmente: mantiene su residencia actual (`[12]` Renovación si está por vencer). Al **obtener** la nacionalidad → `[16]` Certificado de Concordancia (enlaza su historial de NIE con el nuevo DNI) · `[46]`/`[47]` primer DNI. *Usa trámites ya existentes; no requiere ficha nueva.* Si viene de fuera, solo `[46]` y `[47]` (ver `mapeo-gina-plan.md`). |
 
 > *Familiar de ciudadano español* (no es opción directa del cuestionario, surge en P6/videollamada): `[10]` Autorización de residencia de familiares de españoles (régimen propio, RD 1155/2024).
 

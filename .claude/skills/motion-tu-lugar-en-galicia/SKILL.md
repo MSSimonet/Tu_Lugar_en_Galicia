@@ -31,7 +31,8 @@ Complemento: `DESIGN.md` §7 (duraciones) y `lib/motion/variants.ts` (el código
 2. **Duraciones con techo.** Entradas de contenido **≤400 ms**, micro-interacciones **≤200 ms**.
    Por encima de 400 ms solo modales o cargas con progreso real.
 3. **`prefers-reduced-motion` es obligatorio.** En componentes `'use client'` que animen, vía
-   `useReducedMotion()` de `motion/react`. En CSS, con la media query. No es un extra de
+   `useReducedMotion()` de `lib/motion/useReducedMotion.ts` (no el de `motion/react`: rompe la
+   hidratación si el componente cambia su markup). En CSS, con la media query. No es un extra de
    accesibilidad: hay gente a la que el movimiento le produce náuseas.
 4. **Animar solo `transform` y `opacity`.** Nunca `width`, `height`, `margin`, `top`, `left`.
    Esas provocan layout shift real, y el sitio tiene **CLS 0,0000** medido — un número que

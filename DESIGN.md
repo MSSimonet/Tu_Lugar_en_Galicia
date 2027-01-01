@@ -302,9 +302,10 @@ claro/oscuro, solo el contenido de página lo hace. Ver tabla de retinte en §2.
 - Etiqueta: `--font-dz-ui`, `--dz-hero-text`
 - **Nuevo — conteo animado:** cada cifra (las 3 "trayectoria" fijas y las 4 dinámicas de
   `/api/marcador`) cuenta desde 0 hasta su valor real cuando el marcador entra en viewport
-  (`onViewportEnter`, una sola vez), 400ms, easing de marca, gateado por `useReducedMotion()`
+  (ScrollTrigger, una sola vez), 2 s, `power2.out`, gateado por `useReducedMotion()`
   (ver `components/home/ElMarcador.tsx`, componente `CifraAnimada`). Las dinámicas esperan a que
-  `loading` sea `false` antes de arrancar, nunca cuentan desde un valor stale.
+  `loading` sea `false` antes de arrancar, nunca cuentan desde un valor stale. Sin dato se
+  muestra "—", nunca un 0.
 - Fondo de banda: `--dz-hero-bg` (antes `--po-terra`) — une hero → marcador → CTA final en un
   solo hilo oscuro, ver §1
 
@@ -361,7 +362,7 @@ Funciona igual en claro y oscuro sin necesitar overrides bajo `.dark` (`--dz-her
 - Un solo acento (`dz-accent`) por vista — no mezclar con colores decorativos nuevos
 - Reusar `BRAND_EASE` (`cubic-bezier(0.4, 0, 0.2, 1)`, `lib/motion/variants.ts`) en toda animación nueva — no inventar curvas
 - Entradas de contenido ≤400ms, micro-interacciones ≤200ms (skill `motion-tu-lugar-en-galicia`)
-- `useReducedMotion()` de `motion/react` en todo componente `'use client'` que anime
+- `useReducedMotion()` de `lib/motion/useReducedMotion.ts` (no el de `motion/react`, que rompe la hidratación) en todo componente `'use client'` que anime
 - Animar solo `transform`/`opacity` — nunca `width`/`height`/`margin`/`top`/`left` (layout shift real)
 - Verificar contraste WCAG AA con los ratios del §2 antes de usar un color en texto
 - Voz de marca: segunda persona "tú" neutro en todo el copy visible
@@ -459,7 +460,7 @@ ahora sí existe) — usados solo en dos lugares, ambos con `useGSAP` para clean
 (crossfade `AnimatePresence` entre los 3 testimonios reales, rotan en vez de mostrarse los 3 a
 la vez — se preserva el contenido real, no se borran 2 testimonios para igualar el mockup).
 
-Ningún componente nuevo anima sin chequear `useReducedMotion()` (de `motion/react`, mismo hook
+Ningún componente nuevo anima sin chequear `useReducedMotion()` (de `lib/motion/useReducedMotion.ts`, mismo hook
 que ya usaba el resto del código) o el equivalente `prefers-reduced-motion` de `gsap.matchMedia`.
 `lib/ciudades/data.ts` es ahora la fuente única de las 5 ciudades (antes vivía duplicada en
 `app/ciudades/page.tsx`).
@@ -621,6 +622,9 @@ Corrección del pin/scroll reportado como errático:
 `CiudadesGrid.tsx` se borraron.
 
 ### 13.2 El Marcador — bloqueado por credenciales, no por código
+
+> ✅ **Resuelto.** La hoja está conectada y producción muestra sus cifras (verificado el 2026-12-31). Lo
+> que sigue es la foto de aquel momento; hoy, si la hoja falla, se muestra "—" y no ceros.
 
 `lib/marcador.ts` + `/api/marcador` **ya están completamente implementados** (documentado
 también en `docs/pendientes-config.md` §6) — leen una Google Sheet vía API v4 y cachean 1h. Hoy

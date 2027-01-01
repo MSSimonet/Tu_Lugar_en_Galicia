@@ -3,7 +3,16 @@
 Lista de revisión para pasar del scaffold al sitio real en producción.
 Cada ítem tiene su estado actual, qué hay que hacer y dónde se hace.
 
-**Última actualización:** 2026-06-28
+**Última actualización:** 2026-12-31
+
+> **Cómo está esta lista al 31/12/2026**
+>
+> - **Ya no hace falta:** 1 y 4 (WhatsApp se quitó de la web), 2 (Cal.com está configurado), 5 (las
+>   variables están cargadas en Vercel), 8 (el logo viejo se borró), A4-4 (se descartó usar IA en Gina) y
+>   la rotación de `INTERNAL_API_SECRET`.
+> - **Sigue pendiente:** 3 (dominio), 7 y A4-5 (datos legales), A4-1 (honorarios), F3-1 (acuerdo con los
+>   supermercados), Instagram y el repaso de Apps útiles.
+> - Lo que vence o hay que pagar está en `docs/servicios-y-vencimientos.md`.
 
 ---
 
@@ -32,7 +41,7 @@ Cada ítem tiene su estado actual, qué hay que hacer y dónde se hace.
 | Campo | Detalle |
 |---|---|
 | **Estado actual** | El sitio usa URL temporal de Vercel (`.vercel.app`) |
-| **Qué hacer** | Registrar el dominio, apuntarlo a Vercel desde Cloudflare DNS, activar proxy y SSL "Full (strict)" |
+| **Qué hacer** | Registrar el dominio, cargar `NEXT_PUBLIC_SITE_URL` en Vercel y volver a desplegar, y apuntar el DNS desde Cloudflare con la **nube gris**. No activar el proxy: los límites de uso bloquearían a gente real |
 | **Dónde** | Panel de Vercel (Settings → Domains) + panel de Cloudflare (DNS). Guía paso a paso en `docs/ARCHITECTURE.md §6` |
 
 ---
@@ -66,14 +75,9 @@ Cada ítem tiene su estado actual, qué hay que hacer y dónde se hace.
 | **Qué hacer** | Crear una Google Sheet con 4 celdas nombradas: `anuncios_contactados`, `dijeron_no`, `familias_ubicadas`, `tiempo_medio`. Obtener el ID de la hoja y pegarlo en la variable `SHEET_MARCADOR_ID`. Si se usa API privada, crear Service Account en Google Cloud Console y compartir la Sheet con su email. |
 | **Dónde** | Google Sheets + Google Cloud Console (Service Account). El ID se carga en Vercel (ítem 5) |
 
-> ⚠️ **Pendiente a revisar (2026-07-16, sin arreglar todavía):** en Vercel, la variable está
-> guardada como `google_sheets_api_key` (minúsculas), pero `lib/marcador.ts:53` lee
-> `process.env.GOOGLE_SHEETS_API_KEY` (mayúsculas). En Windows/local esto puede pasar
-> desapercibido porque el SO no distingue mayúsculas de minúsculas en env vars, pero Vercel
-> corre en Linux, donde `process.env` sí distingue — es la causa probable de que **El Marcador
-> no esté funcionando hoy en producción**. Fix pendiente: renombrar la variable en Vercel a
-> `GOOGLE_SHEETS_API_KEY` (o ajustar el código para que lea el nombre real, aunque lo primero
-> es más consistente con el resto de las env vars del proyecto, todas en mayúsculas).
+> ✅ **Resuelto.** La variable ya se llama `GOOGLE_SHEETS_API_KEY` en Vercel y `/api/marcador` devuelve los
+> datos de la hoja en producción (comprobado el 2026-12-31). El ID de `.env.local` es de prueba, así que en
+> local los contadores muestran ceros.
 
 ---
 
@@ -87,13 +91,9 @@ Cada ítem tiene su estado actual, qué hay que hacer y dónde se hace.
 
 ---
 
-## 8. Logo en /public
+## 8. Logo en /public — ya no aplica
 
-| Campo | Detalle |
-|---|---|
-| **Estado actual** | `public/Logo TLG.jpeg` existe pero tiene espacio en el nombre (puede causar problemas en imports) |
-| **Qué hacer** | Renombrar a `public/logo-tlg.jpg` o `public/logo-tlg.png` (preferible PNG con fondo transparente para uso en header oscuro). Actualizar cualquier referencia en el código. |
-| **Dónde** | Carpeta `public/` + cualquier `<Image>` o `<img>` que lo importe. Si no hay referencias aún, solo renombrar el archivo. |
+`public/Logo TLG.jpeg` se borró en el commit `3649d2d`. El sitio usa los logos que están en `public/images`.
 
 ---
 
@@ -141,13 +141,12 @@ Fuentes de referencia: `/docs/gina-flujo.md` y `/docs/gina-barandas.md`.
 
 ---
 
-### A4-4. Modelo de IA — ✅ DECIDIDO: Gemini
+### A4-4. Modelo de IA — ✅ DECIDIDO: ninguno
 
 | Campo | Detalle |
 |---|---|
-| **Decisión** | **Gemini** (Google), por costo a escala. Las barandas de `gina-barandas.md` son agnósticas al modelo y se reutilizan sin cambios como System Prompt. |
-| **Impacto técnico** | Variable de entorno: `GEMINI_API_KEY`. Cliente SDK en `lib/ai/`. Documentado como **ADR-008** en `docs/ARCHITECTURE.md`. |
-| **Estado** | ✅ Cerrado. |
+| **Decisión** | Gina es un motor de reglas, **sin IA**. Se había elegido Gemini, pero se descartó el 2026-07-16 para que nunca invente una respuesta sobre visados o documentación (**ADR-008** en `docs/ARCHITECTURE.md`). |
+| **Estado** | ✅ Cerrado. `GEMINI_API_KEY` no la usa nadie. |
 
 ---
 
@@ -271,11 +270,11 @@ El valor nuevo está en `.env.local` (gitignoreado — no se expone en el repo).
 
 ## Checklist de lanzamiento
 
-- [ ] Número de WhatsApp real en `lib/config/site.ts`
-- [ ] Enlace de Cal.com real en `lib/config/site.ts`
-- [ ] Dominio propio apuntando al sitio (no `.vercel.app`)
-- [ ] WhatsApp Business configurado
-- [ ] Variables de entorno cargadas en Vercel (Fase 1)
-- [ ] Google Sheet de El Marcador creada y conectada
-- [ ] Página de política de privacidad publicada y enlazada desde el formulario
-- [ ] Logo renombrado sin espacios y en formato PNG con transparencia
+- [x] Enlace de Cal.com real en `lib/config/site.ts`
+- [ ] En Cal.com, marcar también los avisos "Booking rescheduled" y "Booking cancelled"
+- [ ] Datos legales en la política de privacidad (A04) y en las otras tres páginas legales
+- [ ] Dominio propio, con `NEXT_PUBLIC_SITE_URL` cargada antes de apuntar el DNS
+- [ ] Dominio verificado en Resend y `RESEND_FROM_EMAIL` cargada: hasta entonces los correos solo llegan al dueño de la cuenta
+- [ ] Vercel Pro y Supabase Pro
+- [x] Variables de entorno cargadas en Vercel (Fase 1)
+- [x] Google Sheet de El Marcador creada y conectada

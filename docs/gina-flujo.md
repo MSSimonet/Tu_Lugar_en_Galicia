@@ -37,6 +37,7 @@
 | `guardar_nivel1` | **insert** — crea fila nueva | Al procesar `p15_telefono` | `nombreCompleto`, `email`, `telefono` |
 | `guardar_lead_parcial` | **update** — actualiza la misma fila | Al procesar `p11_lead_preparacion` | Todo lo capturado hasta ese punto (sin campos de nivel 2) |
 | `guardar_lead_completo` | **update** — actualiza la misma fila | Al procesar `atribucion` | Todos los campos del flujo completo |
+| *(sin `accion`: lo decide `guardadoDelPaso`)* | **update** — actualiza la misma fila | Al responder "No deseo continuar" en `transicion_nivel2` | Todo lo capturado hasta ese punto |
 
 - `guardar_nivel1` es **bloqueante** (await): el insert devuelve el `id` (uuid) de la fila, que se
   almacena en la sesión como `leadId`.
@@ -44,14 +45,42 @@
   vuelta si la firma valida; si no, lo descarta y trata la sesión como nueva. Sin eso, cualquiera
   podría inyectar el `leadId` de otra persona y sobrescribirle los datos (hallazgo C1 de la
   auditoría de seguridad, `app/api/gina/route.ts`).
-- Los dos updates posteriores usan ese `leadId` para actualizar la misma fila.
+- Los updates posteriores usan ese `leadId` para actualizar la misma fila.
 - Si `guardar_nivel1` falla, el guardado final hace **insert** como fallback — el lead no se
   pierde. Verificado el 2026-08-12 simulando la caída: sin `leadId` en sesión, el guardado
   completo insertó la fila entera con sus campos de nivel 2.
-- Los tres guardados van con **3 reintentos**. Si aun así fallan, la respuesta al cliente lleva
-  `guardado: false`.
-- `comprendeServicio: true` y `consentimientoRGPD: true` se añaden automáticamente en el mapper de
-  `route.ts`; no hay paso que los pregunte.
+- Los guardados van con **3 reintentos**. Si aun así fallan, la respuesta al cliente lleva
+  `guardado: false`: el widget lo dice, ofrece reintentar y enlaza a `/contacto`.
+- `consentimientoRGPD` sale de la respuesta real al paso `rgpd`. Sin ese "sí" el servidor no guarda
+  ni envía nada: vuelve a mostrar `rgpd` (`faltaConsentimiento`, en `lib/gina/sesionSegura.ts`).
+- `comprendeServicio: true` se añade automáticamente en el mapper de `route.ts`; no hay paso que lo
+  pregunte.
+
+### Envío del Plan Estratégico
+
+El PDF sale por correo al terminar el cuestionario **y también** al responder "No deseo continuar" en
+`transicion_nivel2`: las preguntas extra solo afinan el Plan, no lo condicionan. La rama
+`lead-en-preparacion` no lo recibe.
+
+Si el correo no sale (falla el envío, la dirección no es válida o se alcanzó un tope), la conversación
+termina en `despedida_plan_pendiente` en vez de `despedida`, para no decirle "acabamos de enviar tu
+Plan" a quien no lo recibió. Si lo que falló fue el envío, además sale un aviso a `SILVANA_EMAIL`.
+
+### Qué no se le cree al navegador
+
+La sesión vive en el navegador, así que el servidor la reconstruye en cada petición
+(`normalizarSesion` y `limpiarRespuesta`): solo acepta pasos, opciones y textos que `flow.json`
+permite. Los textos libres pasan por la misma validación en el widget y en el servidor
+(`lib/gina/validarTexto.ts`).
+
+| Tope | Por | Cuánto |
+|---|---|---|
+| Peticiones | IP | 230 cada 10 min (46 por conversación × 5) |
+| Leads nuevos | IP | 10 por hora |
+| Planes enviados | IP | 10 cada 24 h |
+| Planes enviados | dirección de correo | 3 cada 24 h |
+
+Los tres últimos viven en `lib/seguridad/topes.ts`.
 
 **Nombres de columna:** el flujo y el tipo `LeadData` usan camelCase; la tabla usa snake_case
 (`nombreCompleto` → `nombre_completo`). La traducción vive en `toRow()`/`fromRow()` de
@@ -81,7 +110,7 @@ columna.
 
 ---
 
-#### `rgpd` · `botones` · sin campo en `leads`
+#### `rgpd` · `botones` · campo: `rgpd` → `consentimientoRGPD`
 
 > "Antes de continuar, quiero ser transparente contigo desde el principio: para poder ayudarte, voy a guardar las respuestas que me des (como tu nombre, tu contacto y lo que me cuentes de tu situación). Las usamos solo para preparar tu plan y para que el equipo de Tu Lugar en Galicia pueda contactarte. No se las damos a nadie más, y puedes pedirnos ver o borrar tus datos cuando quieras. ¿Te parece bien?"
 
@@ -94,11 +123,15 @@ columna.
 
 #### `rgpd_politica` · `botones` · sin campo en `leads`
 
-> "Puedes leer nuestra política en tulugarengalicia.com/privacidad. Cuando quieras, seguimos."
+> "Aquí tienes nuestra política de privacidad: qué guardamos, para qué y cómo pedirnos que lo borremos. Léela con calma y, cuando quieras, volvemos."
+
+Debajo del mensaje va un enlace real (campo `enlace` del paso): **Leer la política de privacidad** → `/politica-de-privacidad`.
 
 | Label | Value | Siguiente |
 |---|---|---|
-| Volver y continuar | `volver` | → `p1_nombre` |
+| Volver | `volver` | → `rgpd` |
+
+- Vuelve a `rgpd`, no a `p1_nombre`: leer la política no es aceptarla.
 
 ---
 
@@ -157,7 +190,7 @@ columna.
 > "¿Desde qué país nos escribes?"
 
 - Validación: `texto`
-- Sobreescribe `paisResidencia` con el texto del país
+- Sobreescribe `paisResidencia` con el texto del país. En la tabla se guarda ese texto, o `España` si eligió "Ya vivo en España"; nunca `en_espana` ni `fuera`
 - → `p4_plazo`
 
 ---
@@ -485,7 +518,7 @@ columna.
 | Label | Value | Siguiente |
 |---|---|---|
 | Sí, continuemos | `si` | → `p16_accesibilidad` (Nivel 2) |
-| No deseo continuar | `no` | → `despedida` |
+| No deseo continuar | `no` | → `despedida` (guarda y envía el Plan) |
 
 ---
 
@@ -692,7 +725,7 @@ columna.
 
 ---
 
-#### `atribucion` · `botones` · campo: `comoNosConociste` · **`guardar_lead_completo` ← SEGUNDO GUARDADO**
+#### `atribucion` · `botones` · campo: `comoNosConociste` · **`guardar_lead_completo` ← GUARDADO FINAL**
 
 > "Una última, muy rápida, que nos ayuda a mejorar: ¿cómo nos conociste?"
 
@@ -705,22 +738,33 @@ columna.
 | Recomendación | `recomendacion` |
 | Otro | `otro` |
 
-- **update en Supabase** con todos los campos del flujo completo.
-- → `despedida`
+- **update en Supabase** con todos los campos del flujo completo, y envío del Plan por correo.
+- → `despedida`, o `despedida_plan_pendiente` si el correo no salió
 
 ---
 
 #### `despedida` · `botones` · **`fin`**
 
-> "¡Perfecto, {{nombre}}! En los próximos 2 días hábiles revisaremos tu caso con atención y te haremos llegar un plan a medida para tu situación. ¡Mucho ánimo, que este ya es un gran paso hacia Galicia!"
+> "¡Perfecto, {{nombre}}! Acabamos de enviar tu Plan Estratégico personalizado a tu correo ({{email}}). Te recomendamos revisarlo con calma — ahí encontrarás, paso a paso, todo lo que necesitas para tu mudanza a Galicia. Nuestro equipo queda a tu disposición para cualquier duda, y también puedes visitar nuestra sección de ¿Tienes dudas? para más información. ¡Mucho ánimo, que este ya es un gran paso hacia Galicia!"
 
 | Label | Value |
 |---|---|
 | Cerrar | `cerrar` |
 
-- Cierra el widget. Fin del flujo principal.
+- Cierra el widget. Fin del flujo principal. Al volver a abrirlo empieza una conversación nueva.
 
-> *Nota: hay un `_texto_futuro_email` en el JSON preparado para cuando se active el envío de Plan Estratégico por correo (Etapa 3). Hasta entonces, el texto activo es el de arriba.*
+---
+
+#### `despedida_plan_pendiente` · `botones` · **`fin`** *(solo si el correo del Plan no salió)*
+
+> "¡Perfecto, {{nombre}}! Ya tenemos tus respuestas. Estamos terminando de preparar tu Plan Estratégico y te lo enviaremos a tu correo ({{email}}). Mientras tanto, puedes visitar nuestra sección de ¿Tienes dudas? para más información. ¡Mucho ánimo, que este ya es un gran paso hacia Galicia!"
+
+| Label | Value |
+|---|---|
+| Cerrar | `cerrar` |
+
+- Ningún paso apunta aquí en `flow.json`: lo elige `route.ts` en lugar de `despedida`.
+- **Ese Plan lo tiene que enviar una persona**: no hay reintento automático.
 
 ---
 
@@ -736,7 +780,7 @@ columna.
 | `nombre_completo` | `p1_nombre` | `text` | Guardado en nivel1 |
 | `email` | `p2_email` | `text` | Guardado en nivel1 |
 | `telefono` | `p15_telefono` | `text` | Guardado en nivel1 |
-| `pais_residencia` | `p3_origen` o `p3b_pais` | `text` | `en_espana` o el texto del país |
+| `pais_residencia` | `p3_origen` o `p3b_pais` | `text` | `España` o el texto del país |
 | `fecha_llegada` | `p4_plazo` | `text` | `menos-1-mes` \| `1-3-meses` \| `3-6-meses` \| `mas-6-meses` \| `sin-fecha` (bucket categórico, no fecha real) |
 | `ciudad_destino` | `p5_ciudad` | `text` | `vigo` \| `a-coruna` \| `santiago` \| `pontevedra` \| `lugo` \| `indiferente` |
 | `adultos` | `p6a_adultos` | `text` | `1` \| `2` \| `3` \| `4+` |
@@ -768,7 +812,7 @@ columna.
 | `nivel_estudios` | `p27_estudios` | `text` | `sin-estudios` \| `bachillerato` \| `tecnico` \| `universitario` \| `posgrado` |
 | `como_nos_conociste` | `atribucion` | `text` | `instagram` \| `facebook` \| `tiktok` \| `google` \| `recomendacion` \| `otro` |
 | `comprende_servicio` | *(automático)* | `boolean` | Siempre `true` — se añade en el mapper de `route.ts` |
-| `consentimiento_rgpd` | *(automático)* | `boolean` | Siempre `true` — se añade en el mapper de `route.ts` |
+| `consentimiento_rgpd` | `rgpd` | `boolean` | `true` si eligió "Sí, me parece bien"; sin eso no se guarda nada |
 
 **Campos en Supabase que Gina NO pregunta** (presentes en el formulario web `/conocernos`):
 - `co-living` como opción de `tipo_inmueble` — solo disponible en el formulario web.
@@ -793,6 +837,8 @@ columna.
 
 ```
 bienvenida → rgpd → p1_nombre → p2_email → p15_telefono [SAVE-1]
+              ↕
+        rgpd_politica (vuelve a rgpd)
   ↓
 p3_origen ──── en_espana ──────────────────────────────┐
   └── fuera → p3b_pais                                  │
@@ -818,7 +864,7 @@ p11_garantias ←─────────────────────
   └── resto → p12_presupuesto → p13_banco → p14_servicio
                 ↓                                      │
          transicion_nivel2                             │
-         ├── no → despedida [FIN]                     │
+         ├── no → [SAVE + PLAN] → despedida [FIN]     │
          └── si → p16_accesibilidad → p17_licencia    │
                     ↓ (via flowEngine)                 │
                origenResidencia ←─────────────────────┘
@@ -833,7 +879,7 @@ p11_garantias ←─────────────────────
                           ↓
                       p24_imprescindibles → p24b_comodidades
                           ↓
-                      p26_profesion → p27_estudios → atribucion [SAVE-2]
+                      p26_profesion → p27_estudios → atribucion [SAVE + PLAN]
                           ↓
-                      despedida [FIN]
+                      despedida [FIN]   (o despedida_plan_pendiente si el correo no salió)
 ```
