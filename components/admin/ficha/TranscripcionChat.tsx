@@ -30,7 +30,7 @@ export function TranscripcionChat({ transcripcion }: Props) {
             <div style={{
               maxWidth: '75%',
               background: esGina ? 'var(--color-niebla)' : 'var(--color-acordeon-bg)',
-              color: esGina ? 'var(--color-granito)' : 'var(--color-blanco)',
+              color: esGina ? 'var(--color-granito)' : 'var(--color-header-active)',
               borderRadius: '10px',
               padding: '10px 14px',
             }}>

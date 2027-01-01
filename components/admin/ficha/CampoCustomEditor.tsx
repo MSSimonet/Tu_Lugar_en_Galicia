@@ -85,7 +85,7 @@ export function CampoCustomEditor({ leadId, definicion, valorActual }: Props) {
   if (!editando) {
     return (
       <div style={{
-        display: 'grid', gridTemplateColumns: '200px 1fr auto', gap: '8px', alignItems: 'center',
+        display: 'grid', gridTemplateColumns: 'min(200px, 38%) 1fr auto', gap: '8px', alignItems: 'center',
         padding: '8px 0', borderBottom: '1px solid var(--color-arena)',
       }}>
         <span style={{ fontSize: '13px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)' }}>
@@ -96,6 +96,7 @@ export function CampoCustomEditor({ leadId, definicion, valorActual }: Props) {
         </span>
         <button
           onClick={() => setEditando(true)}
+          aria-label={`Editar ${definicion.etiqueta}`}
           style={{
             fontSize: '12px', color: 'var(--color-laton-text)', background: 'none',
             border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 500,
@@ -109,7 +110,7 @@ export function CampoCustomEditor({ leadId, definicion, valorActual }: Props) {
 
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: '200px 1fr', gap: '8px',
+      display: 'grid', gridTemplateColumns: 'min(200px, 38%) 1fr', gap: '8px',
       padding: '10px 0', borderBottom: '1px solid var(--color-arena)',
     }}>
       <span style={{ fontSize: '13px', color: 'var(--color-pizarra)', fontFamily: 'var(--font-ui)', paddingTop: '6px' }}>
@@ -117,13 +118,13 @@ export function CampoCustomEditor({ leadId, definicion, valorActual }: Props) {
       </span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {definicion.tipo === 'text' && (
-          <input style={inputStyle} value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
+          <input aria-label={definicion.etiqueta} style={inputStyle} value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
         )}
         {definicion.tipo === 'number' && (
-          <input style={inputStyle} type="number" value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
+          <input aria-label={definicion.etiqueta} style={inputStyle} type="number" value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
         )}
         {definicion.tipo === 'date' && (
-          <input style={inputStyle} type="date" value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
+          <input aria-label={definicion.etiqueta} style={inputStyle} type="date" value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading} />
         )}
         {definicion.tipo === 'boolean' && (
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontFamily: 'var(--font-ui)', color: 'var(--color-granito)' }}>
@@ -132,7 +133,7 @@ export function CampoCustomEditor({ leadId, definicion, valorActual }: Props) {
           </label>
         )}
         {definicion.tipo === 'select' && (
-          <select style={inputStyle} value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading}>
+          <select aria-label={definicion.etiqueta} style={inputStyle} value={valorTexto} onChange={e => setValorTexto(e.target.value)} disabled={loading}>
             <option value="">— Sin definir —</option>
             {(definicion.opciones ?? []).map(op => (
               <option key={op} value={op}>{op}</option>

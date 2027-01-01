@@ -47,7 +47,8 @@ export function EvolucionMensualChart({ data }: Props) {
         <Tooltip
           contentStyle={CHART_TOOLTIP_STYLE}
           labelStyle={{ color: 'var(--color-granito)', fontWeight: 500 }}
-          formatter={(value) => [`${value} leads`, '']}
+          separator=""
+          formatter={(value) => [`${value} ${value === 1 ? 'lead' : 'leads'}`, '']}
         />
         <Area
           type="monotone"

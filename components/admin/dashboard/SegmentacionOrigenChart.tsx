@@ -49,7 +49,7 @@ export function SegmentacionOrigenChart({ data }: Props) {
         </Pie>
         <Tooltip
           contentStyle={CHART_TOOLTIP_STYLE}
-          formatter={(value, name) => [`${value} leads`, name]}
+          formatter={(value, name) => [`${value} ${value === 1 ? 'lead' : 'leads'}`, name]}
         />
         <Legend
           verticalAlign="bottom"

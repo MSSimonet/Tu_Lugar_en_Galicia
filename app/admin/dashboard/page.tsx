@@ -10,6 +10,7 @@ import { EvolucionMensualChart } from '@/components/admin/dashboard/EvolucionMen
 import { SegmentacionOrigenChart } from '@/components/admin/dashboard/SegmentacionOrigenChart'
 import { CiudadesChart } from '@/components/admin/dashboard/CiudadesChart'
 import { requireAdminSession } from '@/lib/admin/requireAdminSession'
+import { textoDeRespuesta } from '@/lib/gina/etiquetas'
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -47,13 +48,15 @@ export default async function DashboardPage() {
         </div>
 
         <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '20px',
         }}>
           <Card title="Segmentación por origen">
             <SegmentacionOrigenChart data={segmentacion} />
           </Card>
           <Card title="Ciudades más solicitadas">
-            <CiudadesChart data={ciudades} />
+            <CiudadesChart
+              data={ciudades.map(c => ({ ...c, ciudad: textoDeRespuesta('ciudadDestino', c.ciudad) }))}
+            />
           </Card>
         </div>
       </div>

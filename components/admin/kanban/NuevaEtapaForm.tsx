@@ -58,6 +58,7 @@ export function NuevaEtapaForm() {
         autoFocus
         value={nombre}
         onChange={e => setNombre(e.target.value)}
+        aria-label="Nombre de la etapa"
         placeholder="Nombre de la etapa"
         disabled={loading}
         style={{

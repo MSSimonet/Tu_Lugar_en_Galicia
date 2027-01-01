@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useAdminAction } from '@/components/admin/ficha/useAdminAction'
 import type { TipoCampoCustom } from '@/components/admin/ficha/camposCustomTypes'
+import { sinAcentos } from '@/lib/utils/texto'
 
 const TIPOS: { value: TipoCampoCustom; label: string }[] = [
   { value: 'text', label: 'Texto' },
@@ -33,14 +34,10 @@ export function NuevoCampoCustomForm() {
 
   const requiereOpciones = tipo === 'select' || tipo === 'multiselect'
 
-  // normalize('NFD') separa cada letra acentuada en base + marca diacrítica (ej. "é" →
-  // "e" + acento combinante); como esa marca no es a-z0-9, el replace de abajo ya la
-  // descarta sola — no hace falta un paso extra para "quitar acentos".
+  // Los acentos se quitan antes: si no, cada uno se convertía en un guion bajo ("ma_xima").
   function slugify(texto: string): string {
-    return texto
-      .trim()
+    return sinAcentos(texto)
       .toLowerCase()
-      .normalize('NFD')
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '')
   }
@@ -100,11 +97,18 @@ export function NuevoCampoCustomForm() {
         autoFocus
         value={etiqueta}
         onChange={e => setEtiqueta(e.target.value)}
+        aria-label="Nombre del campo"
         placeholder="Nombre del campo (ej. Presupuesto máximo negociado)"
         disabled={loading}
         style={inputStyle}
       />
-      <select value={tipo} onChange={e => setTipo(e.target.value as TipoCampoCustom)} disabled={loading} style={inputStyle}>
+      <select
+        aria-label="Tipo de campo"
+        value={tipo}
+        onChange={e => setTipo(e.target.value as TipoCampoCustom)}
+        disabled={loading}
+        style={inputStyle}
+      >
         {TIPOS.map(t => (
           <option key={t.value} value={t.value}>{t.label}</option>
         ))}
@@ -113,6 +117,7 @@ export function NuevoCampoCustomForm() {
         <input
           value={opcionesTexto}
           onChange={e => setOpcionesTexto(e.target.value)}
+          aria-label="Opciones, separadas por coma"
           placeholder="Opciones separadas por coma (ej. Alta, Media, Baja)"
           disabled={loading}
           style={inputStyle}

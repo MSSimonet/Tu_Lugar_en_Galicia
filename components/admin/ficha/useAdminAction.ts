@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 
 /**
@@ -11,27 +11,29 @@ import { useRouter } from 'next/navigation'
  */
 export function useAdminAction() {
   const router = useRouter()
-  const [loading, setLoading] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  // Sigue pendiente hasta que llegan los datos nuevos, y ahí el control se vuelve a habilitar.
+  const [refrescando, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
   async function run(fetcher: () => Promise<Response>, errorMensaje: string): Promise<boolean> {
-    setLoading(true)
+    setEnviando(true)
     setError(null)
     try {
       const res = await fetcher()
       if (!res.ok) {
         setError(errorMensaje)
-        setLoading(false)
         return false
       }
-      router.refresh()
+      startTransition(() => router.refresh())
       return true
     } catch {
       setError('Error de conexión. Reintentá.')
-      setLoading(false)
       return false
+    } finally {
+      setEnviando(false)
     }
   }
 
-  return { run, loading, error }
+  return { run, loading: enviando || refrescando, error }
 }
