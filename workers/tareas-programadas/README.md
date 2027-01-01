@@ -9,8 +9,8 @@ Llama cada hora a la web publicada y avisa por email si algo falla.
 | `instagram-refrescar-token` | `30 * * * *` | `/api/admin/instagram/refrescar-token` |
 
 `salud` usa de verdad Supabase y Upstash, para que los planes gratis no los pausen ni los borren.
-También controla los días que le quedan al token de Instagram y que el resumen diario, que corre en
-Vercel Cron, no lleve más de 26 horas sin salir.
+También controla los días que le quedan al token de Instagram y a la clave de AEMET, y que el resumen
+diario, que corre en Vercel Cron, no lleve más de 26 horas sin salir.
 
 Una tarea falla si hay redirección, estado distinto de 2xx, falta de conexión o una respuesta sin
 `"ok": true`. No se reintenta: repetir el recordatorio podría mandar el email dos veces.
@@ -36,6 +36,7 @@ uno solo, mientras `resumen-diario` siguiera caído no se avisaría una caída d
 | `supabase`, `upstash` | Ese servicio no respondió |
 | `instagram` | Al token le quedan 7 días o menos |
 | `resumen-diario` | Lleva más de 26 horas sin salir |
+| `aemet` | La clave del clima venció o vence en 15 días o menos. La renueva una persona: `docs/servicios-y-vencimientos.md` |
 
 Un servicio que no se pudo evaluar no recibe ninguna señal y conserva su estado: `instagram` se lee de
 Supabase, `resumen-diario` se lee de Upstash y ninguno se evalúa si la web no responde. Los avisos por
@@ -57,6 +58,9 @@ cuando haga falta: renueva `WORKER_API_SECRET` en los dos lados.
 | `HEALTHCHECKS_PING_URLS` | JSON con la dirección de aviso de cada tarea y de cada servicio |
 
 Los horarios pueden tardar hasta 15 minutos en activarse. Para agregar una tarea: sumarla en
-`src/tareas.ts` y en `wrangler.jsonc`, y volver a abrir el robot. Un servicio nuevo en
-`lib/admin/salud.ts` se suma también a `SERVICIOS`, en `src/tareas.ts`. El plan gratis de Cloudflare permite
+`src/tareas.ts` y en `wrangler.jsonc`, y volver a abrir el robot. El plan gratis de Cloudflare permite
 5 horarios por cuenta.
+
+Un servicio nuevo en `lib/admin/salud.ts` se suma también a `SERVICIOS`, en `src/tareas.ts`, y pide abrir
+el robot apenas se publique la web: hasta entonces, si cae, el Worker desplegado no reconoce el nombre y
+solo avisa por `salud`. `aemet` no tiene ese problema porque viaja aparte, en `porRenovar`.

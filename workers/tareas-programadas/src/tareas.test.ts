@@ -15,7 +15,9 @@ const env = {
 const CRON = '0 * * * *'
 const CRON_SALUD = '15 * * * *'
 const informe = (...fallas: string[]) =>
-  Response.json({ ok: fallas.length === 0, fallas }, { status: fallas.length ? 503 : 200 })
+  Response.json({ ok: fallas.length === 0, fallas, porRenovar: [] }, { status: fallas.length ? 503 : 200 })
+const claveVencida = (...fallas: string[]) =>
+  Response.json({ ok: fallas.length === 0, fallas, porRenovar: ['aemet'] }, { status: fallas.length ? 503 : 200 })
 const fetchMock = vi.fn<typeof fetch>()
 
 function responder(app: () => Response, aviso = () => new Response('OK')) {
@@ -41,7 +43,7 @@ describe('tareas programadas', () => {
   })
 
   it.each(Object.entries(TAREAS))('%s: llama a su endpoint y avisa el éxito', async (cron, tarea) => {
-    responder(() => Response.json({ ok: true, fallas: [] }))
+    responder(() => informe())
     await ejecutarTarea(cron, env)
 
     const [url, opciones] = fetchMock.mock.calls[0]
@@ -51,7 +53,7 @@ describe('tareas programadas', () => {
       headers: { Authorization: 'Bearer secreto-de-prueba', 'x-vercel-protection-bypass': 'llave-de-prueba' },
     })
     expect(avisos().map(([u]) => u).at(-1)).toBe(direccion(tarea.slug))
-    expect(avisos()).toHaveLength(tarea.slug === 'salud' ? 5 : 1)
+    expect(avisos()).toHaveLength(tarea.slug === 'salud' ? 6 : 1)
   })
 
   it.each([
@@ -137,8 +139,29 @@ describe('avisos por servicio', () => {
     expect(avisos().map(([u]) => u)).toEqual([
       `${direccion('supabase')}/fail`,
       `${direccion('upstash')}/fail`,
+      direccion('aemet'),
       direccion('salud'),
     ])
+  })
+
+  it('por una clave para renovar avisa una vez, con lo que hay que hacer, y otra al renovarla', async () => {
+    const { emails, hora } = buzon()
+    await hora(() => claveVencida())
+    const aviso = avisos().find(([url]) => String(url).includes('aemet'))
+    expect(aviso?.[1]?.body).toContain('AEMET_API_KEY')
+
+    // Mientras siga sin renovarse, la caída de otro servicio se avisa igual.
+    await hora(() => claveVencida('upstash'))
+    expect(emails).toEqual(['aemet DOWN', 'upstash DOWN'])
+
+    await hora(() => informe())
+    expect(emails.slice(2)).toEqual(['upstash UP', 'aemet UP'])
+  })
+
+  it('si la web vuelve a una versión anterior, sin porRenovar, no da una falsa alarma', async () => {
+    responder(() => Response.json({ ok: true, fallas: [] }))
+    await ejecutarTarea(CRON_SALUD, env)
+    expect(avisos().map(([u]) => u).filter((u) => String(u).endsWith('/fail'))).toEqual([])
   })
 
   it.each([
@@ -148,6 +171,8 @@ describe('avisos por servicio', () => {
     ['503 sin fallas', () => Response.json({ ok: false, fallas: [] }, { status: 503 })],
     ['200 sin fallas informadas', () => Response.json({ ok: true })],
     ['servicio desconocido', () => informe('supabase', 'Ana <ana@example.com>')],
+    ['clave desconocida', () => Response.json({ ok: true, fallas: [], porRenovar: ['Ana <ana@example.com>'] })],
+    ['porRenovar que no es una lista', () => Response.json({ ok: true, fallas: [], porRenovar: 'aemet' })],
     ['sin conexión', () => { throw new TypeError('x') }],
   ])('%s: falla solo salud', async (_caso, app) => {
     responder(app)
@@ -163,8 +188,9 @@ describe('avisos por servicio', () => {
     expect(avisos().map(([u]) => u)).toEqual([
       direccion('supabase'),
       direccion('instagram'),
+      direccion('aemet'),
       `${direccion('salud')}/fail`,
     ])
-    expect(avisos()[2][1]?.body).toContain('upstash: falta su dirección')
+    expect(avisos().at(-1)?.[1]?.body).toContain('upstash: falta su dirección')
   })
 })

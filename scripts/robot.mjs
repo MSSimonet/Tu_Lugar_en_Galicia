@@ -290,7 +290,8 @@ const publicada = await vercel(`redeploy ${PRODUCCION} --environment production`
 if (!publicada.ok) {
   terminarConError('El secreto quedó guardado, pero la web no se volvió a publicar. Vuelve a abrir el robot.', publicada.errores)
 }
-const { fallas = [] } = await llamarSalud(llave, [200, 503], secreto)
+const { fallas = [], porRenovar = [] } = await llamarSalud(llave, [200, 503], secreto)
+const servicios = avisosDeServicios([...fallas, ...porRenovar])
 
 console.log('5 de 6  Desplegando el robot en Cloudflare...')
 // Sin terminal, la CLI no puede preguntar (por ejemplo, qué cuenta usar): en ese caso se repite con ella.
@@ -313,21 +314,22 @@ console.log('6 de 6  Probando la alarma...')
 for (const { slug } of Object.values(TAREAS)) {
   if (slug !== 'salud') await enviarAviso(direcciones[slug], 'Alta del robot')
 }
-for (const { slug, ok, detalle } of avisosDeServicios(fallas)) {
+for (const { slug, ok, detalle } of servicios) {
   await enviarAviso(`${direcciones[slug]}${ok ? '' : '/fail'}`, detalle)
 }
 await enviarAviso(`${direcciones.salud}/fail`, 'Prueba de la alarma: no pasa nada')
 await esperar(15_000)
 await enviarAviso(direcciones.salud, 'Fin de la prueba')
 
-anotar(`listo, fallas: ${fallas.join(', ') || 'ninguna'}`)
+const caidos = servicios.filter(({ ok }) => !ok)
+anotar(`listo, avisos caídos: ${caidos.map(({ slug }) => slug).join(', ') || 'ninguno'}`)
 console.log(`
 [LISTO] El robot quedó funcionando. En unos minutos te llegan dos emails de prueba de
         Healthchecks.io: "salud" caído (DOWN) y recuperado (UP). Si no llegan, revisa el
         correo no deseado: sin esos emails, la alarma no sirve.
 `)
-if (fallas.length) {
-  console.log(`[ATENCIÓN] El robot ya encontró un problema en: ${fallas.join(', ')}.
-        Te llega además un email por cada uno.
+if (caidos.length) {
+  console.log(`[ATENCIÓN] El robot ya encontró algo para resolver. Te llega un email por cada punto:
+${caidos.map(({ slug, detalle }) => `          - ${slug}: ${detalle}`).join('\n')}
 `)
 }

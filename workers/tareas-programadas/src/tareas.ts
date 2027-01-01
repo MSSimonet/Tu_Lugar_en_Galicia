@@ -49,25 +49,34 @@ export const TAREAS: Readonly<Record<string, Tarea>> = {
  * no se avisaría la caída de otro.
  *
  * `leidoDe` es el servicio del que sale su dato. Si ese falla, no se pudo evaluar.
+ * `alCaer` es el texto de su aviso cuando no alcanza con nombrarlo.
  */
-export const SERVICIOS: Readonly<Record<string, { leidoDe?: string }>> = {
+export const SERVICIOS: Readonly<Record<string, { leidoDe?: string; alCaer?: string }>> = {
   supabase: {},
   upstash: {},
   instagram: { leidoDe: 'supabase' },
   'resumen-diario': { leidoDe: 'upstash' },
+  aemet: {
+    alCaer: 'Hay que renovar la clave del clima: se pide gratis en opendata.aemet.es y se pone en Vercel, en AEMET_API_KEY',
+  },
 }
 
 /**
  * Un aviso por servicio evaluado. Los que no se pudieron evaluar quedan afuera: sin señal, su
  * aviso conserva el estado que tenía.
  */
-export function avisosDeServicios(fallas: readonly string[]): Aviso[] {
+export function avisosDeServicios(caidos: readonly string[]): Aviso[] {
   return Object.entries(SERVICIOS)
-    .filter(([, { leidoDe }]) => !leidoDe || !fallas.includes(leidoDe))
-    .map(([slug]) => {
-      const ok = !fallas.includes(slug)
-      return { slug, ok, detalle: ok ? 'Funciona' : `Falla ${slug}` }
+    .filter(([, { leidoDe }]) => !leidoDe || !caidos.includes(leidoDe))
+    .map(([slug, { alCaer = `Falla ${slug}` }]) => {
+      const ok = !caidos.includes(slug)
+      return { slug, ok, detalle: ok ? 'Funciona' : alCaer }
     })
+}
+
+/** Una lista en la que todos los nombres tienen aviso propio. */
+function esListaDeServicios(lista: unknown): lista is string[] {
+  return Array.isArray(lista) && lista.every((s) => typeof s === 'string' && Object.hasOwn(SERVICIOS, s))
 }
 
 function leerJson(texto: string): Record<string, unknown> {
@@ -85,10 +94,15 @@ function leerJson(texto: string): Record<string, unknown> {
  * tiene aviso propio y se perdería.
  */
 function leerInforme(status: number, datos: Record<string, unknown>): Resultado | null {
-  const { ok, fallas } = datos
-  if (!Array.isArray(fallas) || ok !== (fallas.length === 0) || status !== (ok ? 200 : 503)) return null
-  if (!fallas.every((f): f is string => typeof f === 'string' && Object.hasOwn(SERVICIOS, f))) return null
-  return { ok: true, detalle: `HTTP ${status}: la web responde`, servicios: avisosDeServicios(fallas) }
+  // `porRenovar` no viene si en Vercel se vuelve a una versión anterior de la web.
+  const { ok, fallas, porRenovar = [] } = datos
+  if (!esListaDeServicios(fallas) || !esListaDeServicios(porRenovar)) return null
+  if (ok !== (fallas.length === 0) || status !== (ok ? 200 : 503)) return null
+  return {
+    ok: true,
+    detalle: `HTTP ${status}: la web responde`,
+    servicios: avisosDeServicios([...fallas, ...porRenovar]),
+  }
 }
 
 /**
