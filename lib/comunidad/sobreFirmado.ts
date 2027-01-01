@@ -40,14 +40,17 @@ import { generateLegacyToken, verifyLegacyToken } from '@/lib/admin/tokens'
 /** Los flujos que usan sobres. Agregar uno acá es agregar un dominio, no un módulo. */
 export type DominioSobre = 'pendiente' | 'gestion' | 'mensaje'
 
-export type ResultadoSobre<T> =
-  | { ok: true; payload: T }
+export type MotivoSobre =
   /** Firma que no valida, o token malformado. */
-  | { ok: false; motivo: 'invalido' }
+  | 'invalido'
   /** Firma correcta pero emitida hace más de 24 h (el TTL fijo de los tokens en lib/admin/tokens). */
-  | { ok: false; motivo: 'expirado' }
+  | 'expirado'
   /** Firma válida y vigente, pero el payload ya no está: se consumió, o venció en Redis. */
-  | { ok: false; motivo: 'usado' }
+  | 'usado'
+  /** No se pudo consultar Redis. El enlace puede seguir sirviendo: hay que reintentar. */
+  | 'no-disponible'
+
+export type ResultadoSobre<T> = { ok: true; payload: T } | { ok: false; motivo: MotivoSobre }
 
 function claveDe(dominio: DominioSobre, id: string): string {
   return `comunidad:${dominio}:${id}`
@@ -63,13 +66,18 @@ function getRedis(): Redis | null {
   return Redis.fromEnv()
 }
 
+/** Solo el tipo de error: el mensaje puede traer la clave, que lleva el id del sobre. */
+function registrarFallo(dominio: DominioSobre, err: unknown): void {
+  console.error(`[comunidad/sobre:${dominio}] Upstash no responde`, err instanceof Error ? err.name : 'unknown')
+}
+
 /**
  * Guarda un payload y devuelve el par (id, token) con el que se arma el enlace del mail.
- * Devuelve null si falta la config de Upstash — el llamador decide qué status responder.
+ * Devuelve null si Upstash no está configurado o no responde — el llamador decide el status.
  *
- * Sobre el TTL: lo elige cada flujo, pero nunca conviene que supere las 24 h de
- * las 24 h de los tokens. Si el payload viviera más que la firma quedarían sobres imposibles de
- * abrir ocupando lugar; más corto sí es válido, y es lo que hacen los flujos sensibles.
+ * Sobre el TTL: lo elige cada flujo, pero nunca conviene que supere las 24 h de los tokens. Si
+ * el payload viviera más que la firma quedarían sobres imposibles de abrir ocupando lugar; más
+ * corto sí es válido, y es lo que hacen los flujos sensibles.
  */
 export async function crearSobre<T>(
   dominio: DominioSobre,
@@ -80,7 +88,12 @@ export async function crearSobre<T>(
   if (!redis) return null
 
   const id = randomUUID()
-  await redis.set(claveDe(dominio, id), payload, { ex: ttlSegundos })
+  try {
+    await redis.set(claveDe(dominio, id), payload, { ex: ttlSegundos })
+  } catch (err) {
+    registrarFallo(dominio, err)
+    return null
+  }
 
   return { id, token: generateLegacyToken(sujetoDe(dominio, id)) }
 }
@@ -110,21 +123,30 @@ export async function abrirSobre<T>(
   }
 
   const redis = getRedis()
-  if (!redis) return { ok: false, motivo: 'invalido' }
+  if (!redis) return { ok: false, motivo: 'no-disponible' }
 
   const clave = claveDe(dominio, id)
-  const payload = opciones.consumir
-    ? await redis.getdel<T>(clave)
-    : await redis.get<T>(clave)
+  try {
+    const payload = opciones.consumir
+      ? await redis.getdel<T>(clave)
+      : await redis.get<T>(clave)
 
-  if (payload === null || payload === undefined) return { ok: false, motivo: 'usado' }
-
-  return { ok: true, payload }
+    return payload === null || payload === undefined
+      ? { ok: false, motivo: 'usado' }
+      : { ok: true, payload }
+  } catch (err) {
+    registrarFallo(dominio, err)
+    return { ok: false, motivo: 'no-disponible' }
+  }
 }
 
-/** Invalida un sobre antes de tiempo, sin necesidad de su token. */
+/** Invalida un sobre antes de tiempo, sin necesidad de su token. Si Upstash falla, vence solo. */
 export async function cerrarSobre(dominio: DominioSobre, id: string): Promise<void> {
   const redis = getRedis()
   if (!redis) return
-  await redis.del(claveDe(dominio, id))
+  try {
+    await redis.del(claveDe(dominio, id))
+  } catch (err) {
+    registrarFallo(dominio, err)
+  }
 }

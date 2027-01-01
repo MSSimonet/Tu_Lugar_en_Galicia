@@ -59,8 +59,23 @@ export function detectarFormato(bytes: Uint8Array): FormatoImagen | null {
 }
 
 /**
- * JPEG: cadena de segmentos `FF marcador [largo] datos` desde el byte 2 hasta SOS (FFDA), y
- * después los datos comprimidos hasta el final.
+ * Dónde terminan los datos comprimidos que empiezan en `desde`: en el próximo marcador real.
+ * Ahí adentro un 0xFF seguido de 0x00 es un dato, los RSTn (D0–D7) son parte del flujo y un
+ * 0xFF seguido de otro es relleno.
+ */
+function finDeDatosComprimidos(bytes: Uint8Array, desde: number): number {
+  for (let i = desde; i + 1 < bytes.length; i++) {
+    if (bytes[i] !== 0xff) continue
+    const siguiente = bytes[i + 1]
+    const esRstn = siguiente >= 0xd0 && siguiente <= 0xd7
+    if (siguiente !== 0x00 && siguiente !== 0xff && !esRstn) return i
+  }
+  return bytes.length
+}
+
+/**
+ * JPEG: cadena de segmentos `FF marcador [largo] datos` desde el byte 2 hasta EOI (FFD9). Cada
+ * SOS (FFDA) lleva detrás sus datos comprimidos; un JPEG progresivo trae varios.
  *
  * Se descartan enteros los APPn (FFE0–FFEF) y los COM (FFFE). Ahí viven EXIF (APP1), XMP
  * (APP1 con otro namespace), IPTC/Photoshop (APP13) y los comentarios. Todo lo demás
@@ -82,14 +97,14 @@ function limpiarJpeg(bytes: Uint8Array): Uint8Array | null {
     if (marcadorPos >= bytes.length) return null
     const marcador = bytes[marcadorPos]
 
-    // SOS: a partir de acá vienen los datos comprimidos, que no están segmentados. Se copia
-    // el resto del archivo sin tocar y se termina.
-    if (marcador === 0xda) {
-      tramos.push(bytes.subarray(i))
+    // EOI: la imagen termina acá y lo que siga no se copia. Muchos móviles guardan detrás otra
+    // foto entera, con su propio EXIF y su GPS, o el video de una "foto en movimiento".
+    if (marcador === 0xd9) {
+      tramos.push(bytes.subarray(i, marcadorPos + 1))
       return concatenar(tramos)
     }
-    // Marcadores sin payload (RSTn, SOI, EOI): 2 bytes y nada más.
-    if (marcador === 0xd8 || marcador === 0xd9 || (marcador >= 0xd0 && marcador <= 0xd7)) {
+    // Marcadores sin payload (RSTn, SOI): 2 bytes y nada más.
+    if (marcador === 0xd8 || (marcador >= 0xd0 && marcador <= 0xd7)) {
       tramos.push(bytes.subarray(i, marcadorPos + 1))
       i = marcadorPos + 1
       continue
@@ -99,8 +114,9 @@ function limpiarJpeg(bytes: Uint8Array): Uint8Array | null {
     if (inicioLargo + 1 >= bytes.length) return null
     const largo = (bytes[inicioLargo] << 8) | bytes[inicioLargo + 1]
     if (largo < 2) return null
-    const fin = inicioLargo + largo
-    if (fin > bytes.length) return null
+    const finSegmento = inicioLargo + largo
+    if (finSegmento > bytes.length) return null
+    const fin = marcador === 0xda ? finDeDatosComprimidos(bytes, finSegmento) : finSegmento
 
     const esMetadato = (marcador >= 0xe0 && marcador <= 0xef) || marcador === 0xfe
     if (!esMetadato) tramos.push(bytes.subarray(i, fin))

@@ -6,7 +6,7 @@ import { staggerContainer, fadeUp } from '@/lib/motion/variants'
 
 export function ComunidadMapaHero() {
   return (
-    <section style={{ backgroundColor: 'var(--dz-hero-bg)', paddingTop: 'var(--dz-section-y)', paddingBottom: 'var(--dz-section-y)', paddingLeft: 'var(--space-16)', paddingRight: 'var(--space-16)' }}>
+    <section style={{ backgroundColor: 'var(--dz-hero-bg)', paddingTop: 'var(--dz-section-y)', paddingBottom: 'var(--dz-section-y)', paddingLeft: 'var(--space-6)', paddingRight: 'var(--space-6)' }}>
       <motion.div
         className="mx-auto max-w-3xl"
         variants={staggerContainer}

@@ -6,12 +6,18 @@
  * endpoint se convertiría en un oráculo de "quién está registrado en el mapa", que es
  * exactamente el metadato que PII-01 vino a cerrar. Se puede probar con la dirección de
  * cualquier persona y no se aprende nada.
+ *
+ * Por eso el correo sale después de responder (`after`): si se esperara, un fallo de Resend o
+ * de Upstash daría error solo para quien está registrado. El fallo queda en el log.
  */
 
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
+import { AVISO_TOPE_DE_CORREO, dentroDelTope } from '@/lib/seguridad/topes'
 import { getRealIp } from '@/lib/utils/ip'
+import { esEmailValido } from '@/lib/validation'
 import { leerPerfilParaGestion } from '@/lib/comunidad/perfil'
 import { crearSesionGestion } from '@/lib/comunidad/gestion'
 import { sendEmail } from '@/lib/admin/email'
@@ -30,28 +36,31 @@ const ratelimit =
       })
     : null
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+async function enviarEnlace(email: string, nombre: string): Promise<void> {
+  try {
+    const sesion = await crearSesionGestion(email)
+    if (!sesion) throw new Error('sin sesion')
+
+    await sendEmail({
+      to: email,
+      subject: 'Gestiona tu perfil en Formando comunidad',
+      html: buildComunidadGestionEmail({ nombre, id: sesion.id, token: sesion.token }),
+    })
+  } catch (err) {
+    registrarFallo('no se pudo enviar el enlace', err)
+  }
 }
 
-/**
- * La única respuesta de éxito posible. Se devuelve tanto si se mandó un mail como si no
- * había perfil que gestionar — ver el bloque de arriba.
- */
-function aceptado(): NextResponse {
-  return NextResponse.json({ ok: true })
+/** Sin volcar `err` crudo (A02): el mensaje de Supabase o de Resend puede arrastrar el email. */
+function registrarFallo(que: string, err: unknown): void {
+  console.error(
+    `[comunidad/gestionar/solicitar] ${que} — ts: ${new Date().toISOString()}`,
+    err instanceof Error ? err.name : 'unknown',
+  )
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -82,35 +91,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const { email } = body as Record<string, unknown>
   // El formato SÍ se valida y sí devuelve error: eso no revela nada sobre quién está
   // registrado, solo que "asdf" no es una dirección.
-  if (typeof email !== 'string' || !isValidEmail(email.trim())) {
+  if (typeof email !== 'string' || !esEmailValido(email.trim())) {
     return NextResponse.json({ error: 'El email no es válido.' }, { status: 400 })
   }
   const emailLimpio = email.trim().toLowerCase()
 
+  // El tope y el fallo de lectura responden igual para cualquier email, esté registrado o no.
+  if (!(await dentroDelTope('correo-gestion', emailLimpio))) {
+    return NextResponse.json({ error: AVISO_TOPE_DE_CORREO }, { status: 429 })
+  }
+
   try {
     const perfil = await leerPerfilParaGestion(emailLimpio)
-    // Sin perfil: se corta acá y se responde igual. Nadie se entera de nada.
-    if (!perfil) return aceptado()
-
-    const sesion = await crearSesionGestion(emailLimpio)
-    if (!sesion) {
-      console.error('[comunidad/gestionar] no se pudo crear la sesion — faltan variables de Upstash')
-      return NextResponse.json({ error: 'Servicio no disponible' }, { status: 503 })
-    }
-
-    await sendEmail({
-      to: emailLimpio,
-      subject: 'Gestiona tu perfil en Formando comunidad',
-      html: buildComunidadGestionEmail({ nombre: perfil.nombre, id: sesion.id, token: sesion.token }),
-    })
+    if (perfil) after(() => enviarEnlace(emailLimpio, perfil.nombre))
   } catch (err) {
-    // Sin volcar `err` crudo (A02): puede arrastrar el email en el mensaje de Supabase/Resend.
-    console.error(
-      `[comunidad/gestionar] fallo al enviar el enlace — ts: ${new Date().toISOString()}`,
-      err instanceof Error ? err.name : 'unknown',
-    )
+    registrarFallo('no se pudo leer el perfil', err)
     return NextResponse.json({ error: 'No se pudo enviar el enlace. Intenta de nuevo.' }, { status: 500 })
   }
 
-  return aceptado()
+  return NextResponse.json({ ok: true })
 }

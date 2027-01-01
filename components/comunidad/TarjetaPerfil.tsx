@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ACTIVIDADES, type ComunidadPerfilPublico } from '@/lib/comunidad/types'
-import { FormMensajePrivado } from './FormMensajePrivado'
+import { DialogoMensaje } from './DialogoMensaje'
 
 interface TarjetaPerfilProps {
   perfil: ComunidadPerfilPublico
@@ -32,7 +32,7 @@ const botonBase =
   'inline-flex items-center justify-center px-3 py-2 font-bold [font-size:var(--text-xs)] uppercase tracking-[0.08em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export function TarjetaPerfil({ perfil, enListado = false }: TarjetaPerfilProps) {
-  const [mostrarForm, setMostrarForm] = useState(false)
+  const [mensaje, setMensaje] = useState<'sin-abrir' | 'abierto' | 'cerrado'>('sin-abrir')
   const [estadoContacto, setEstadoContacto] = useState<EstadoContacto>('oculto')
   const [contacto, setContacto] = useState<string | null>(null)
 
@@ -163,13 +163,11 @@ export function TarjetaPerfil({ perfil, enListado = false }: TarjetaPerfilProps)
             {estadoContacto === 'cargando' ? 'Buscando…' : 'Ver teléfono'}
           </button>
         )
-      ) : mostrarForm ? (
-        <FormMensajePrivado destinatarioId={perfil.id} />
       ) : (
         <button
           type="button"
-          onClick={() => setMostrarForm(true)}
-          aria-expanded={mostrarForm}
+          onClick={() => setMensaje('abierto')}
+          aria-haspopup="dialog"
           className={botonBase}
           style={{
             fontFamily: 'var(--font-dz-ui)',
@@ -182,6 +180,15 @@ export function TarjetaPerfil({ perfil, enListado = false }: TarjetaPerfilProps)
         >
           Enviar mensaje privado
         </button>
+      )}
+
+      {mensaje !== 'sin-abrir' && (
+        <DialogoMensaje
+          destinatarioId={perfil.id}
+          destinatarioNombre={perfil.nombre}
+          abierto={mensaje === 'abierto'}
+          onCerrar={() => setMensaje('cerrado')}
+        />
       )}
     </div>
   )

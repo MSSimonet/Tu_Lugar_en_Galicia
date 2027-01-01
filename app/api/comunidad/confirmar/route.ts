@@ -14,9 +14,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { isValidUuid } from '@/lib/utils/validation'
 import { consumirPendiente } from '@/lib/comunidad/pendientes'
+import type { MotivoSobre } from '@/lib/comunidad/sobreFirmado'
 import { upsertPerfilComunidad } from '@/lib/comunidad/perfil'
 
 // Tope generoso: acá no hay nada que enumerar —el token es HMAC-SHA256 sobre un uuid v4 que
@@ -33,25 +35,18 @@ const ratelimit =
     : null
 
 /** Mensajes de cara al usuario para cada final posible (voz: qué pasó y qué hacer). */
-const MENSAJES: Record<'invalido' | 'expirado' | 'usado', string> = {
+const MENSAJES: Record<MotivoSobre, string> = {
   invalido: 'Este enlace no es válido. Vuelve a registrarte y te mandamos uno nuevo.',
   expirado: 'Pasaron más de 24 horas y el enlace ya no es válido — nada grave, es solo por tu seguridad. Vuelve a registrarte y te mandamos uno nuevo.',
   usado: 'Este enlace ya no sirve: o ya lo usaste, o pasaron más de 24 horas. Si no te ves en el mapa, vuelve a registrarte.',
+  'no-disponible': 'No pudimos comprobar el enlace ahora mismo. Espera un minuto y vuelve a intentarlo.',
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   // 0. Verificación de origen — mismo patrón fail-closed que /registro y /mensaje. Acá sí
   //    aplica (a diferencia de /api/comunidad/[id]/contacto, ver su comentario): es un POST,
   //    y los navegadores mandan Origin en todo POST.
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -89,7 +84,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // 3. Verificar la firma y consumir el pendiente (atómico: lee y borra de una).
   const resultado = await consumirPendiente(id, token)
   if (!resultado.ok) {
-    return NextResponse.json({ error: MENSAJES[resultado.motivo] }, { status: 400 })
+    const status = resultado.motivo === 'no-disponible' ? 503 : 400
+    return NextResponse.json({ error: MENSAJES[resultado.motivo] }, { status })
   }
 
   // 4. Recién ahora se escribe en `comunidad`. Llegar hasta acá prueba que quien confirma

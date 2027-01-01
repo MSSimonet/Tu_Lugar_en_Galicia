@@ -1,9 +1,14 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import { useValidacionHibrida } from '@/lib/forms/useValidacionHibrida'
 import Link from 'next/link'
-import { ACTIVIDADES, type Actividad, type ComunidadRegistroInput } from '@/lib/comunidad/types'
+import { prepararFoto } from '@/lib/comunidad/prepararFoto'
+import {
+  ACTIVIDADES, MAX_CALLE, MAX_CONTACTO, MAX_NOMBRE, type Actividad, type ComunidadRegistroInput,
+} from '@/lib/comunidad/types'
+import { esEmailValido, MAX_TEXTO } from '@/lib/validation'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 type EstadoFoto = 'idle' | 'subiendo' | 'listo'
@@ -92,10 +97,9 @@ export function FormularioComunidad() {
     setErrorFoto('')
     setEstadoFoto('subiendo')
 
-    const datos = new FormData()
-    datos.append('foto', archivo)
-
     try {
+      const datos = new FormData()
+      datos.append('foto', await prepararFoto(archivo), 'foto')
       const res = await fetch('/api/comunidad/foto', { method: 'POST', body: datos })
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
       if (!res.ok || !data.url) {
@@ -172,22 +176,14 @@ export function FormularioComunidad() {
     // 'disponibilidad' no es un input: el error es del grupo, así que el foco va al primer
     // checkbox del fieldset, que es el control real que hay que tocar para resolverlo.
     const id = primero === 'disponibilidad' ? `actividad-${ACTIVIDADES[0].id}` : primero
-    const destino = document.getElementById(id)
-    if (!destino) return
-    destino.focus()
-    // `block: 'center'` y no el default: el mensaje de error vive DEBAJO del campo, así que
-    // dejarlo pegado al borde superior del viewport lo escondería justo a él.
-    destino.scrollIntoView({ block: 'center', behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth' })
-  }
-
-  function prefiereMenosMovimiento(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    llevarFocoA(document.getElementById(id))
   }
 
   function validate(): FormErrors {
     const next: FormErrors = {}
     if (!email.trim()) next.email = 'Indica tu email.'
-    if (!nombre.trim()) next.nombre = 'Indica tu nombre o alias.'
+    else if (!esEmailValido(email.trim())) next.email = 'Ese email no parece tener el formato correcto (ej: nombre@correo.com).'
+    if (nombre.trim().length < 2) next.nombre = 'Indica tu nombre o alias, con al menos dos letras.'
     // Las calles son opcionales, pero van de a dos: con una sola no hay intersección que
     // ubicar. Solo se reclama la que falta cuando la otra ya está escrita.
     if (calle1.trim() && !calle2.trim()) next.calle2 = 'Indica también la segunda calle, o deja las dos vacías.'
@@ -252,6 +248,8 @@ export function FormularioComunidad() {
         setErrorUbicacion(
           data.error ?? 'No pudimos ubicar esa intersección. Revisa las dos calles e inténtalo de nuevo.'
         )
+        // El campo a corregir quedó varias pantallas más arriba que el botón.
+        llevarFocoA(document.getElementById('calle1'))
       } else {
         setErrorMsg(data.error ?? 'Error al enviar. Intenta de nuevo.')
       }
@@ -267,7 +265,9 @@ export function FormularioComunidad() {
   if (status === 'success') {
     return (
       <div
-        className="flex flex-col gap-4 p-6"
+        ref={llevarFocoA}
+        tabIndex={-1}
+        className="flex flex-col gap-4 p-6 outline-none"
         style={{
           borderRadius: 'var(--dz-radius-card)',
           backgroundColor: 'var(--dz-papel)',
@@ -300,16 +300,6 @@ export function FormularioComunidad() {
   return (
     <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-10">
 
-      {status === 'error' && errorMsg && (
-        <div
-          className="p-4 [font-size:var(--text-sm)]"
-          style={{ borderRadius: '8px', border: '1px solid var(--color-coral)', backgroundColor: 'var(--dz-luz)', color: 'var(--color-coral)' }}
-          role="alert"
-        >
-          {errorMsg}
-        </div>
-      )}
-
       {/* Bloque 1: Email */}
       <div className="flex flex-col gap-2">
         <label htmlFor="email" className={labelClass} style={labelStyle}>
@@ -320,9 +310,10 @@ export function FormularioComunidad() {
           type="email"
           required
           autoComplete="email"
+          maxLength={MAX_TEXTO}
           value={email}
           onChange={e => { setEmail(e.target.value); limpiarError('email') }}
-            onBlur={() => validarCampo('email')}
+          onBlur={() => validarCampo('email')}
           className={inputBase}
           style={errors.email ? inputErrorStyle : inputStyle}
           placeholder="maria@ejemplo.com"
@@ -364,14 +355,15 @@ export function FormularioComunidad() {
             <input
               id="calle1"
               type="text"
+              maxLength={MAX_CALLE}
               value={calle1}
               onChange={e => handleCalle1Change(e.target.value)}
-            onBlur={() => validarCampo('calle1')}
+              onBlur={() => validarCampo('calle1')}
               className={inputBase}
               style={errors.calle1 || errorUbicacion ? inputErrorStyle : inputStyle}
               placeholder="Rúa do Príncipe"
-              aria-invalid={errors.calle1 ? true : undefined}
-              aria-describedby={errors.calle1 ? 'calle1-error' : undefined}
+              aria-invalid={errors.calle1 || errorUbicacion ? true : undefined}
+              aria-describedby={errors.calle1 ? 'calle1-error' : errorUbicacion ? 'ubicacion-error' : undefined}
             />
             {errors.calle1 && (
               <p id="calle1-error" className={errorClass} style={errorStyle} role="alert">{errors.calle1}</p>
@@ -385,14 +377,15 @@ export function FormularioComunidad() {
             <input
               id="calle2"
               type="text"
+              maxLength={MAX_CALLE}
               value={calle2}
               onChange={e => handleCalle2Change(e.target.value)}
-            onBlur={() => validarCampo('calle2')}
+              onBlur={() => validarCampo('calle2')}
               className={inputBase}
               style={errors.calle2 || errorUbicacion ? inputErrorStyle : inputStyle}
               placeholder="Rúa Urzáiz"
-              aria-invalid={errors.calle2 ? true : undefined}
-              aria-describedby={errors.calle2 ? 'calle2-error' : undefined}
+              aria-invalid={errors.calle2 || errorUbicacion ? true : undefined}
+              aria-describedby={errors.calle2 ? 'calle2-error' : errorUbicacion ? 'ubicacion-error' : undefined}
             />
             {errors.calle2 && (
               <p id="calle2-error" className={errorClass} style={errorStyle} role="alert">{errors.calle2}</p>
@@ -401,7 +394,7 @@ export function FormularioComunidad() {
         </div>
 
         {errorUbicacion && (
-          <p className={errorClass} style={errorStyle} role="alert">{errorUbicacion}</p>
+          <p id="ubicacion-error" className={errorClass} style={errorStyle} role="alert">{errorUbicacion}</p>
         )}
 
         <div className="flex flex-col gap-2">
@@ -441,6 +434,7 @@ export function FormularioComunidad() {
             type="text"
             required
             autoComplete="name"
+            maxLength={MAX_NOMBRE}
             value={nombre}
             onChange={e => { setNombre(e.target.value); limpiarError('nombre') }}
             onBlur={() => validarCampo('nombre')}
@@ -519,7 +513,7 @@ export function FormularioComunidad() {
           )}
 
           <p className="leading-[var(--leading-cuerpo)]" style={helperStyle}>
-            JPG, PNG o WebP, hasta 4 MB. Le borramos los datos ocultos que traen las fotos del
+            JPG, PNG o WebP. Le borramos los datos ocultos que traen las fotos del
             móvil —entre ellos el GPS del lugar donde se tomó— antes de guardarla. La revisamos
             a mano antes de publicarla, así que tarda un poco en aparecer en tu perfil.
           </p>
@@ -588,6 +582,7 @@ export function FormularioComunidad() {
           id="contacto"
           type="tel"
           autoComplete="tel"
+          maxLength={MAX_CONTACTO}
           value={contacto}
           onChange={e => setContacto(e.target.value)}
           className={inputBase}
@@ -665,7 +660,8 @@ export function FormularioComunidad() {
             className="[font-size:var(--text-xs)] leading-[var(--leading-cuerpo)] cursor-pointer"
             style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-muted)' }}
           >
-            He leído y acepto la{' '}
+            {/* Una sola cadena: con el espacio aparte, los lectores de pantalla decían «lapolítica». */}
+            {'He leído y acepto la '}
             <Link
               href="/politica-de-privacidad"
               className="underline underline-offset-2 transition-colors"
@@ -683,9 +679,20 @@ export function FormularioComunidad() {
         </div>
       </div>
 
+      {/* Junto al botón y no arriba del todo: es donde está mirando quien acaba de pulsarlo. */}
+      {status === 'error' && errorMsg && (
+        <div
+          className="p-4 [font-size:var(--text-sm)]"
+          style={{ borderRadius: '8px', border: '1px solid var(--color-coral)', backgroundColor: 'var(--dz-luz)', color: 'var(--color-coral)' }}
+          role="alert"
+        >
+          {errorMsg}
+        </div>
+      )}
+
       <button
         type="submit"
-        disabled={status === 'loading'}
+        disabled={status === 'loading' || estadoFoto === 'subiendo'}
         className="self-start inline-flex items-center justify-center px-8 py-4 font-bold [font-size:var(--text-sm)] tracking-[0.10em] uppercase disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{
           fontFamily: 'var(--font-dz-ui)',
@@ -696,7 +703,11 @@ export function FormularioComunidad() {
           boxShadow: 'var(--dz-shadow-md)',
         }}
       >
-        {status === 'loading' ? 'Enviando…' : 'Unirme al mapa de la comunidad'}
+        {estadoFoto === 'subiendo'
+          ? 'Subiendo tu foto…'
+          : status === 'loading'
+            ? 'Enviando…'
+            : 'Unirme al mapa de la comunidad'}
       </button>
     </form>
   )

@@ -20,7 +20,7 @@
  * La mecánica común vive en `sobreFirmado.ts`.
  */
 
-import { crearSobre, abrirSobre, cerrarSobre } from './sobreFirmado'
+import { crearSobre, abrirSobre, cerrarSobre, type MotivoSobre } from './sobreFirmado'
 
 /** Una hora. Ver el bloque de arriba: deliberadamente más corto que el token que lo firma. */
 const TTL_SEGUNDOS = 60 * 60
@@ -33,10 +33,7 @@ interface PayloadSesion {
 
 export type ResultadoSesion =
   | { ok: true; email: string }
-  /** Firma que no valida o token malformado. */
-  | { ok: false; motivo: 'invalido' }
-  /** Firma vencida, o sesión ya no presente en Redis (TTL de 1 h). Para la persona es lo mismo. */
-  | { ok: false; motivo: 'expirado' }
+  | { ok: false; motivo: Exclude<MotivoSobre, 'usado'> }
 
 /**
  * Abre una sesión de gestión para un email YA REGISTRADO. El llamador es responsable de haber
@@ -64,7 +61,7 @@ export async function leerSesionGestion(id: string, token: string): Promise<Resu
   // El primitivo distingue 'usado' (no está en Redis) de 'expirado' (firma vieja). Acá los
   // dos significan lo mismo de cara a la persona —"este enlace ya no sirve"— y la sesión no
   // se consume nunca, así que 'usado' solo puede venir del TTL de 1 h.
-  return { ok: false, motivo: sobre.motivo === 'invalido' ? 'invalido' : 'expirado' }
+  return { ok: false, motivo: sobre.motivo === 'usado' ? 'expirado' : sobre.motivo }
 }
 
 /**

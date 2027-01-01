@@ -2,8 +2,9 @@
 
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import { useValidacionHibrida } from '@/lib/forms/useValidacionHibrida'
-import { EMAIL_REGEX } from '@/lib/validation'
+import { esEmailValido, MAX_TEXTO } from '@/lib/validation'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 type ErroresGestion = Partial<Record<'email', string>>
@@ -47,7 +48,7 @@ export function SolicitarGestion() {
   function validar(): ErroresGestion {
     const e: ErroresGestion = {}
     if (!email.trim()) e.email = 'Necesitamos tu email para poder enviarte el enlace.'
-    else if (!EMAIL_REGEX.test(email.trim()))
+    else if (!esEmailValido(email.trim()))
       e.email = 'Ese email no parece tener el formato correcto (ej: nombre@correo.com).'
     return e
   }
@@ -98,7 +99,9 @@ export function SolicitarGestion() {
   if (status === 'success') {
     return (
       <div
-        className="flex flex-col gap-3 p-6"
+        ref={llevarFocoA}
+        tabIndex={-1}
+        className="flex flex-col gap-3 p-6 outline-none"
         style={{
           borderRadius: 'var(--dz-radius-card)',
           backgroundColor: 'var(--dz-papel)',
@@ -159,6 +162,7 @@ export function SolicitarGestion() {
           type="email"
           required
           autoComplete="email"
+          maxLength={MAX_TEXTO}
           value={email}
           onChange={e => { setEmail(e.target.value); limpiarError('email') }}
           onBlur={() => validarCampo('email')}

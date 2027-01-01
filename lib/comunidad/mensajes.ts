@@ -28,7 +28,7 @@
  * que puede ignorar: al destinatario no le llega nada.
  */
 
-import { crearSobre, abrirSobre } from './sobreFirmado'
+import { crearSobre, abrirSobre, type MotivoSobre } from './sobreFirmado'
 
 /**
  * Una hora, no 24. Un mensaje sin confirmar en una hora casi seguro se abandonó, y mientras
@@ -46,9 +46,7 @@ export interface MensajePendiente {
 
 export type ResultadoMensaje =
   | { ok: true; mensaje: MensajePendiente }
-  | { ok: false; motivo: 'invalido' }
-  | { ok: false; motivo: 'expirado' }
-  | { ok: false; motivo: 'usado' }
+  | { ok: false; motivo: MotivoSobre }
 
 export async function crearMensajePendiente(
   mensaje: MensajePendiente,

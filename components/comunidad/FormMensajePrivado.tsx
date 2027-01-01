@@ -1,6 +1,9 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { MAX_NOMBRE } from '@/lib/comunidad/types'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
+import { esEmailValido, MAX_MENSAJE, MAX_TEXTO } from '@/lib/validation'
 
 interface FormMensajePrivadoProps {
   /** uuid del perfil destinatario — nunca su email, ver docs/comunidad-de-acogida.md §4. */
@@ -24,35 +27,28 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--dz-ink)',
 }
 
-function esEmailValido(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
 export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) {
+  // Puede haber varios de estos formularios montados a la vez, uno por tarjeta ya usada: con
+  // ids fijos, la etiqueta de uno enfocaba el campo de otro.
+  const id = useId()
   const [remitenteNombre, setRemitenteNombre] = useState('')
   const [remitenteEmail, setRemitenteEmail] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [estado, setEstado] = useState<Estado>('idle')
   const [errorMsg, setErrorMsg] = useState('')
 
+  function fallar(motivo: string, campo?: 'nombre' | 'email' | 'mensaje') {
+    setErrorMsg(motivo)
+    setEstado('error')
+    if (campo) llevarFocoA(document.getElementById(`${id}-${campo}`))
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
 
-    if (remitenteNombre.trim().length < 2) {
-      setErrorMsg('Escribe tu nombre.')
-      setEstado('error')
-      return
-    }
-    if (!esEmailValido(remitenteEmail.trim())) {
-      setErrorMsg('Escribe un email válido.')
-      setEstado('error')
-      return
-    }
-    if (mensaje.trim().length < 5) {
-      setErrorMsg('Escribe un mensaje un poco más largo.')
-      setEstado('error')
-      return
-    }
+    if (remitenteNombre.trim().length < 2) return fallar('Escribe tu nombre.', 'nombre')
+    if (!esEmailValido(remitenteEmail.trim())) return fallar('Escribe un email válido.', 'email')
+    if (mensaje.trim().length < 5) return fallar('Escribe un mensaje un poco más largo.', 'mensaje')
 
     setEstado('enviando')
     setErrorMsg('')
@@ -69,15 +65,10 @@ export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) 
         }),
       })
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
-      if (!res.ok || !data.ok) {
-        setErrorMsg(data.error ?? 'No se pudo enviar el mensaje. Intenta de nuevo.')
-        setEstado('error')
-        return
-      }
+      if (!res.ok || !data.ok) return fallar(data.error ?? 'No se pudo enviar el mensaje. Intenta de nuevo.')
       setEstado('enviado')
     } catch {
-      setErrorMsg('Error de conexión. Intenta de nuevo.')
-      setEstado('error')
+      fallar('Error de conexión. Intenta de nuevo.')
     }
   }
 
@@ -87,8 +78,10 @@ export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) 
     // dejaría a la persona esperando una respuesta que nadie va a poder darle.
     return (
       <div
+        ref={llevarFocoA}
+        tabIndex={-1}
         role="status"
-        className="flex flex-col gap-1 [font-size:var(--text-xs)]"
+        className="flex flex-col gap-1 [font-size:var(--text-xs)] outline-none"
         style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}
       >
         <p>Revisa tu correo: te enviamos un enlace para confirmar el mensaje.</p>
@@ -103,15 +96,16 @@ export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) 
     <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
         <label
-          htmlFor="mp-nombre"
+          htmlFor={`${id}-nombre`}
           className="[font-size:var(--text-xs)] font-medium"
           style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}
         >
           Tu nombre
         </label>
         <input
-          id="mp-nombre"
+          id={`${id}-nombre`}
           type="text"
+          maxLength={MAX_NOMBRE}
           required
           autoComplete="name"
           value={remitenteNombre}
@@ -124,15 +118,16 @@ export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) 
 
       <div className="flex flex-col gap-1">
         <label
-          htmlFor="mp-email"
+          htmlFor={`${id}-email`}
           className="[font-size:var(--text-xs)] font-medium"
           style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}
         >
           Tu email
         </label>
         <input
-          id="mp-email"
+          id={`${id}-email`}
           type="email"
+          maxLength={MAX_TEXTO}
           required
           autoComplete="email"
           value={remitenteEmail}
@@ -145,15 +140,16 @@ export function FormMensajePrivado({ destinatarioId }: FormMensajePrivadoProps) 
 
       <div className="flex flex-col gap-1">
         <label
-          htmlFor="mp-mensaje"
+          htmlFor={`${id}-mensaje`}
           className="[font-size:var(--text-xs)] font-medium"
           style={{ fontFamily: 'var(--font-dz-ui)', color: 'var(--dz-ink)' }}
         >
           Mensaje
         </label>
         <textarea
-          id="mp-mensaje"
+          id={`${id}-mensaje`}
           required
+          maxLength={MAX_MENSAJE}
           rows={3}
           value={mensaje}
           onChange={(e) => setMensaje(e.target.value)}

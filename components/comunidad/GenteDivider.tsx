@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { useFlightWithWake, apoyoEnFrontera, DIVIDER_MARGEN_LATERAL, DIVIDER_WOBBLE_AMPLITUDE } from "@/lib/gsap/useFlightWithWake";
 
 // Separador de la sección Comunidad — mismo motor de animación que

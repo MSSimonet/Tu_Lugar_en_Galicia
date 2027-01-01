@@ -139,9 +139,11 @@ export function MapaComunidad({ perfiles, estado }: MapaComunidadProps) {
         maxBounds: GALICIA_BOUNDS,
         maxBoundsViscosity: 1,
         minZoom: GALICIA_MIN_ZOOM,
+        zoomControl: false,
       }).setView(GALICIA_CENTER, GALICIA_ZOOM)
       mapa.fitBounds(GALICIA_BOUNDS)
       mapaRef.current = mapa
+      L.control.zoom({ zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa)
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution:
@@ -171,6 +173,7 @@ export function MapaComunidad({ perfiles, estado }: MapaComunidadProps) {
         if (tip) {
           tip.style.backgroundColor = 'var(--dz-luz)'
         }
+        el.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label', 'Cerrar')
       })
 
       const grupoClusters: MarkerClusterGroup = L.markerClusterGroup()
@@ -242,6 +245,7 @@ export function MapaComunidad({ perfiles, estado }: MapaComunidadProps) {
           // sincronizado con el del header.
           isolation: 'isolate',
         }}
+        role="region"
         aria-label="Mapa de familias en Galicia"
       />
 

@@ -6,6 +6,11 @@ export const ACTIVIDADES: { id: Actividad; label: string }[] = [
   { id: 'apoyo_emocional', label: 'Apoyo emocional / escucha' },
 ]
 
+// Los mismos topes en el formulario y en el servidor.
+export const MAX_NOMBRE = 80
+export const MAX_CALLE = 120
+export const MAX_CONTACTO = 30
+
 /** Fila tal como vive en la tabla `comunidad` de Supabase (ver migraciones 0001, 0010 y 0011). */
 export interface ComunidadPerfil {
   email: string

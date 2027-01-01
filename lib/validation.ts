@@ -111,7 +111,7 @@ export const MAX_TEXTO = 200
 /** Tope de los mensajes libres. */
 export const MAX_MENSAJE = 2000
 
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 /**
  * El largo se mira ANTES del regex a propósito: probarlo contra miles de puntos seguidos tarda

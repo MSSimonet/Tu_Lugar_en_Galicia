@@ -33,7 +33,7 @@ export default async function ConfirmarPage({
         {/* --space-5 no existe en la escala de globals.css (1,2,3,4,6,8,12,16,24): la regla
             no se generaba y el eyebrow quedaba pegado al título. */}
         <div className="mb-[var(--space-4)]">
-          <Eyebrow>Formando comunidad</Eyebrow>
+          <Eyebrow tone="hero">Formando comunidad</Eyebrow>
         </div>
 
         <h1
