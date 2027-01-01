@@ -1,23 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { staggerContainer, fadeUp } from "@/lib/motion/variants";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-
-interface MarcadorData {
-  anunciosContactados: number;
-  propietariosDijeronNo: number;
-  familiasUbicadas: number;
-  tiempoMedioSemanas: number;
-}
-
-const FALLBACK: MarcadorData = {
-  anunciosContactados: 0,
-  propietariosDijeronNo: 0,
-  familiasUbicadas: 0,
-  tiempoMedioSemanas: 0,
-};
+import { MARCADOR_SIN_DATOS, type MarcadorData } from "@/lib/marcador";
 
 // Trayectoria — cifras fijas (antes vivían superpuestas al video del hero)
 const cifrasEstaticas: { valor: number; prefijo?: string; etiqueta: string }[] = [
@@ -26,9 +14,12 @@ const cifrasEstaticas: { valor: number; prefijo?: string; etiqueta: string }[] =
   { valor: 4, etiqueta: "Años" },
 ];
 
+/** Escribe 3.5 como "3,5". */
+const NUMERO = new Intl.NumberFormat("es-ES");
+
 // Conteo animado: arranca una sola vez cuando El Marcador entra en viewport (ver
 // ScrollTrigger en ElMarcador más abajo, start "top 80%"). Cifra que cuenta desde 0
-// hasta su valor real vía gsap.to + snap (2s, power2.out) — excepción documentada al
+// hasta su valor real vía gsap.to (2s, power2.out) — excepción documentada al
 // tope de 400ms de la skill motion-tu-lugar-en-galicia: un contador que sube comunica
 // progreso real, mismo criterio que la excepción de "cargas con progreso real". Sin
 // re-render por frame: gsap escribe directo en el DOM vía onUpdate.
@@ -48,10 +39,14 @@ function CifraAnimada({
 
   useGSAP(
     () => {
-      const spanEl = spanRef.current;
-      if (!activa || !spanEl) return;
+      if (!activa) return;
+      const escribir = (cifra: number): void => {
+        if (spanRef.current) {
+          spanRef.current.textContent = `${prefijo}${NUMERO.format(cifra)}${sufijo}`;
+        }
+      };
       if (prefersReducedMotion) {
-        spanEl.textContent = `${prefijo}${valor}${sufijo}`;
+        escribir(valor);
         return;
       }
       const contador = { valor: 0 };
@@ -59,12 +54,9 @@ function CifraAnimada({
         valor,
         duration: 2,
         ease: "power2.out",
-        snap: { valor: 1 },
-        onUpdate: () => {
-          if (spanRef.current) {
-            spanRef.current.textContent = `${prefijo}${Math.round(contador.valor)}${sufijo}`;
-          }
-        },
+        onUpdate: () => escribir(Math.trunc(contador.valor)),
+        // La última va exacta: redondeada, "3,5 semanas" se leía "4".
+        onComplete: () => escribir(valor),
       });
     },
     { dependencies: [activa, valor, prefijo, sufijo, prefersReducedMotion] }
@@ -135,7 +127,7 @@ export function ElMarcador() {
       })
       .catch((err) => {
         if (err?.name === "AbortError") return; // cancelación esperada, no es un fallo
-        setData(FALLBACK);
+        setData(MARCADOR_SIN_DATOS);
         setLoading(false);
       });
     return () => controlador.abort();
@@ -157,10 +149,10 @@ export function ElMarcador() {
     { scope: gridRef }
   );
 
-  const display = data ?? FALLBACK;
+  const display = data ?? MARCADOR_SIN_DATOS;
   const todasLasCifras = [
     ...cifrasEstaticas.map((c) => ({ tipo: 'estatica' as const, ...c })),
-    ...cifrasDinamicas.map((c) => ({ tipo: 'dinamica' as const, ...c })),
+    ...cifrasDinamicas.map((c) => ({ tipo: 'dinamica' as const, ...c, valor: display[c.key] })),
   ];
 
   return (
@@ -234,7 +226,7 @@ export function ElMarcador() {
             className="marcador-grid"
             style={{ listStyle: 'none', margin: 0, padding: 0 }}
             tabIndex={0}
-            aria-label="Estadísticas de El Marcador, desplazate con las flechas del teclado"
+            aria-label="Estadísticas de El Marcador, desplázate con las flechas del teclado"
             variants={staggerContainer}
             initial="hidden"
             whileInView="visible"
@@ -267,13 +259,18 @@ export function ElMarcador() {
                   <span style={numberStyle} aria-label={`${cifra.prefijo ?? ''}${cifra.valor} — ${cifra.etiqueta}`}>
                     <CifraAnimada valor={cifra.valor} prefijo={cifra.prefijo} activa={enViewport} />
                   </span>
+                ) : cifra.valor === null ? (
+                  <span style={numberStyle}>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">Sin dato por ahora</span>
+                  </span>
                 ) : (
                   <span
                     style={numberStyle}
-                    aria-label={`${display[cifra.key]}${cifra.unidad ? " " + cifra.unidad : ""} — ${cifra.etiqueta}`}
+                    aria-label={`${NUMERO.format(cifra.valor)}${cifra.unidad ? " " + cifra.unidad : ""} — ${cifra.etiqueta}`}
                   >
                     <CifraAnimada
-                      valor={display[cifra.key]}
+                      valor={cifra.valor}
                       sufijo={cifra.unidad ? ` ${cifra.unidad}` : ""}
                       activa={enViewport && !loading}
                     />

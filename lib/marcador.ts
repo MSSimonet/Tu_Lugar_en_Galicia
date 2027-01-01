@@ -16,18 +16,19 @@
  * La hoja debe ser de lectura pública (o accesible con la API key configurada).
  */
 
+/** `null`: no hay dato. Nunca 0, que la portada mostraría como una cifra real. */
 export type MarcadorData = {
-  anunciosContactados: number
-  propietariosDijeronNo: number
-  familiasUbicadas: number
-  tiempoMedioSemanas: number
+  anunciosContactados: number | null
+  propietariosDijeronNo: number | null
+  familiasUbicadas: number | null
+  tiempoMedioSemanas: number | null
 }
 
-const MARCADOR_FALLBACK: MarcadorData = {
-  anunciosContactados: 0,
-  propietariosDijeronNo: 0,
-  familiasUbicadas: 0,
-  tiempoMedioSemanas: 0,
+export const MARCADOR_SIN_DATOS: MarcadorData = {
+  anunciosContactados: null,
+  propietariosDijeronNo: null,
+  familiasUbicadas: null,
+  tiempoMedioSemanas: null,
 }
 
 type SheetValuesResponse = {
@@ -41,7 +42,7 @@ type SheetValuesResponse = {
  *   SHEET_MARCADOR_ID       — ID de la Google Sheet (de la URL: .../d/[ID]/...)
  *   GOOGLE_SHEETS_API_KEY   — API Key de Google Cloud (solo lectura, hoja pública)
  *
- * Devuelve MARCADOR_FALLBACK si las variables no están configuradas, si el fetch
+ * Devuelve MARCADOR_SIN_DATOS si las variables no están configuradas, si el fetch
  * falla, o si los datos no tienen el formato esperado.
  * Nunca lanza — los errores se manejan internamente y se devuelve el fallback.
  */
@@ -53,7 +54,7 @@ export async function getMarcadorData(): Promise<{
   const apiKey = process.env.GOOGLE_SHEETS_API_KEY
 
   if (!sheetId || !apiKey) {
-    return { data: MARCADOR_FALLBACK, fromFallback: true }
+    return { data: MARCADOR_SIN_DATOS, fromFallback: true }
   }
 
   try {
@@ -68,7 +69,7 @@ export async function getMarcadorData(): Promise<{
 
     if (!response.ok) {
       console.error(`Error al leer El Marcador desde Sheets: HTTP ${response.status}`)
-      return { data: MARCADOR_FALLBACK, fromFallback: true }
+      return { data: MARCADOR_SIN_DATOS, fromFallback: true }
     }
 
     const json = (await response.json()) as SheetValuesResponse
@@ -76,13 +77,15 @@ export async function getMarcadorData(): Promise<{
 
     if (!Array.isArray(rows) || rows.length < 4) {
       console.error('El Marcador: la Sheet no tiene el formato esperado (mínimo 4 filas)')
-      return { data: MARCADOR_FALLBACK, fromFallback: true }
+      return { data: MARCADOR_SIN_DATOS, fromFallback: true }
     }
 
-    const parseRow = (row: string[] | undefined): number => {
-      const raw = row?.[1]
-      const parsed = Number(raw)
-      return Number.isFinite(parsed) ? parsed : 0
+    // La hoja la completa una persona: "3,5" y "3.5" son el mismo número.
+    // Una celda vacía o con texto es "sin dato" (Number('') daría 0).
+    const parseRow = (row: string[] | undefined): number | null => {
+      const texto = row?.[1]?.trim().replace(/,(?=\d{1,2}$)/, '.')
+      const cifra = texto ? Number(texto) : NaN
+      return Number.isFinite(cifra) ? cifra : null
     }
 
     const data: MarcadorData = {
@@ -94,7 +97,8 @@ export async function getMarcadorData(): Promise<{
 
     return { data, fromFallback: false }
   } catch (err) {
-    console.error('Error inesperado al leer El Marcador:', err)
-    return { data: MARCADOR_FALLBACK, fromFallback: true }
+    // Solo el tipo de error: la URL del fetch lleva la clave de Google y puede venir en el mensaje.
+    console.error('Error inesperado al leer El Marcador:', err instanceof Error ? err.name : 'unknown')
+    return { data: MARCADOR_SIN_DATOS, fromFallback: true }
   }
 }
