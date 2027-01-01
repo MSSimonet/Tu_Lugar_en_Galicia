@@ -218,7 +218,7 @@ function toRow(data: LeadData): Record<string, unknown> {
     // Última confirmación: se re-escribe en CADA guardado, a diferencia de
     // consentimiento_rgpd_primera_vez (inmutable, gestionada por trigger — nunca se
     // incluye acá a propósito, ver comentario en el tipo LeadData).
-    consentimiento_rgpd_at: new Date().toISOString(),
+    consentimiento_rgpd_at: data.consentimientoRGPD ? new Date().toISOString() : undefined,
 
     fuente_lead: data.fuenteLead,
   }

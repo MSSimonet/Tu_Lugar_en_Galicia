@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail, buildContactoEmail } from '@/lib/admin/email'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { saveLead, type LeadData } from '@/lib/leads'
+import { esEmailValido, MAX_MENSAJE, MAX_TEXTO } from '@/lib/validation'
 
 const ratelimit =
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
@@ -15,27 +17,15 @@ const ratelimit =
       })
     : null
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
 export async function POST(req: NextRequest) {
   // 0. Verificación de origen (A1 — mismo patrón que /api/lead y /api/gina)
-  // Fail-closed: se rechaza si falta el header Origin o si no matchea el allowlist.
+  // Fail-closed: se rechaza si falta el header Origin o si no es el de este mismo sitio.
   // Este endpoint solo recibe POST desde fetch() del navegador (FormularioContacto.tsx)
   // — no hay cron, webhook ni llamada server-to-server que lo invoque, y los navegadores
   // modernos siempre envían Origin en requests POST (verificado en vivo: fetch same-origin
   // desde el propio sitio llega con Origin seteado). Un Origin ausente en este endpoint
   // solo puede venir de un cliente no-navegador (curl, script) — se rechaza.
-  const origin = req.headers.get('origin')
-  const allowedOrigins = [
-    'https://tu-lugar-en-galicia.vercel.app',
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-    process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-  ].filter((x): x is string => Boolean(x))
-
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!esMismoOrigen(req)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
 
@@ -68,16 +58,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Datos inválidos.' }, { status: 400 })
   }
 
-  const { nombre, email, telefono, mensaje } = body as Record<string, unknown>
+  const { nombre, email, telefono, mensaje, rgpd } = body as Record<string, unknown>
 
-  if (!nombre || typeof nombre !== 'string' || nombre.trim().length < 2) {
-    return NextResponse.json({ error: 'El nombre es obligatorio.' }, { status: 400 })
+  if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.length > MAX_TEXTO) {
+    return NextResponse.json({ error: `Escribe tu nombre, de 2 a ${MAX_TEXTO} caracteres.` }, { status: 400 })
   }
-  if (!email || typeof email !== 'string' || !isValidEmail(email.trim())) {
+  if (typeof email !== 'string' || !esEmailValido(email.trim())) {
     return NextResponse.json({ error: 'El email no es válido.' }, { status: 400 })
   }
-  if (!mensaje || typeof mensaje !== 'string' || mensaje.trim().length < 5) {
-    return NextResponse.json({ error: 'El mensaje es obligatorio.' }, { status: 400 })
+  if (typeof telefono === 'string' && telefono.length > MAX_TEXTO) {
+    return NextResponse.json({ error: 'El teléfono no es válido.' }, { status: 400 })
+  }
+  if (typeof mensaje !== 'string' || mensaje.trim().length < 5 || mensaje.length > MAX_MENSAJE) {
+    return NextResponse.json({ error: `Escribe tu mensaje, de 5 a ${MAX_MENSAJE} caracteres.` }, { status: 400 })
+  }
+  // El consentimiento se guarda con fecha en el CRM: tiene que ser el que marcó la persona, no
+  // uno que ponga el servidor por su cuenta.
+  if (rgpd !== true) {
+    return NextResponse.json({ error: 'Debes aceptar la política de privacidad para continuar.' }, { status: 400 })
   }
 
   const nombreLimpio   = nombre.trim()

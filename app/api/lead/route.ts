@@ -10,7 +10,6 @@
  *
  * Seguridad:
  *   - No loguea datos personales — solo tipo de error y timestamp
- *   - Header X-RateLimit-Policy documenta la política (rate limiting real en Vercel/Cloudflare)
  *   - Clave de Supabase (service_role) nunca sale del servidor
  */
 
@@ -18,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { saveLead, type LeadData } from '@/lib/leads'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
+import { esMismoOrigen } from '@/lib/seguridad/origen'
 import { getRealIp } from '@/lib/utils/ip'
 import { calcularCalificacion } from '@/lib/gina/scoring'
 import {
@@ -25,7 +25,7 @@ import {
   VALID_DOCUMENTACION, VALID_SITUACION_LABORAL, VALID_INGRESOS, VALID_GARANTIAS,
   VALID_CIUDAD_DESTINO, VALID_TIPO_INMUEBLE, VALID_PRESUPUESTO, VALID_HABITACIONES,
   VALID_AMUEBLADO, VALID_IMPRESCINDIBLES, VALID_COMODIDADES, VALID_NECESIDADES_ESPECIALES,
-  VALID_FECHA_LLEGADA, VALID_COMO_NOS_CONOCISTE, EMAIL_REGEX,
+  VALID_FECHA_LLEGADA, VALID_COMO_NOS_CONOCISTE, esEmailValido, MAX_TEXTO,
   VALID_ORIGEN_RESIDENCIA, VALID_CUENTA_BANCARIA, VALID_COMPRENDE_HONORARIOS,
   VALID_TIPO_LICENCIA, VALID_TIEMPO_EN_ESPANA, VALID_OBJETIVO_BUSQUEDA, VALID_NIVEL_ESTUDIOS,
 } from '@/lib/validation'
@@ -39,6 +39,10 @@ const ratelimit =
         prefix: 'ratelimit:lead',
       })
     : null
+
+const CAMPOS_DE_TEXTO = [
+  'nombreCompleto', 'email', 'telefono', 'paisResidencia', 'ciudadActual', 'profesion',
+] as const
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -62,21 +66,13 @@ function successResponse(): NextResponse {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     // 0. Verificación de origen — fail-closed: se rechaza si falta el header Origin
-    // o si no matchea el allowlist. Este endpoint solo recibe POST desde fetch()
+    // o si no es el de este mismo sitio. Este endpoint solo recibe POST desde fetch()
     // del navegador (useFormulario.ts) — no hay cron, webhook ni llamada
     // server-to-server que lo invoque, y los navegadores modernos siempre envían
     // Origin en requests POST (verificado en vivo: fetch same-origin desde el
     // propio sitio llega con Origin seteado). Un Origin ausente en este endpoint
     // solo puede venir de un cliente no-navegador (curl, script) — se rechaza.
-    const origin = request.headers.get('origin')
-    const allowedOrigins = [
-      'https://tu-lugar-en-galicia.vercel.app',
-      process.env.NEXT_PUBLIC_SITE_URL,
-      process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
-      process.env.NODE_ENV === 'development' && 'http://localhost:3000',
-    ].filter((x): x is string => Boolean(x))
-
-    if (!origin || !allowedOrigins.includes(origin)) {
+    if (!esMismoOrigen(request)) {
       return NextResponse.json(
         { error: 'Origen no permitido' },
         { status: 403 }
@@ -116,6 +112,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     } catch {
       return errorResponse('Cuerpo de la petición inválido', 400)
     }
+    if (typeof body !== 'object' || body === null) {
+      return errorResponse('Datos inválidos', 400)
+    }
 
     // 2. Validación de campos obligatorios
 
@@ -126,9 +125,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return errorResponse(`Campo requerido faltante o inválido: ${field}`, 400)
       }
     }
+    for (const field of CAMPOS_DE_TEXTO) {
+      const value = body[field]
+      if (typeof value === 'string' && value.length > MAX_TEXTO) {
+        return errorResponse(`Campo demasiado largo: ${field}`, 400)
+      }
+    }
 
     // --- Formato email ---
-    if (!EMAIL_REGEX.test(body.email as string)) {
+    if (!esEmailValido((body.email as string).trim())) {
       return errorResponse('Campo requerido faltante o inválido: email (formato inválido)', 400)
     }
 
@@ -454,18 +459,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       await saveLead(leadData as LeadData)
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : String(err)
-
-      if (errorMessage.startsWith('Supabase no configurado')) {
-        console.error('[api/lead] Integración no configurada —', new Date().toISOString())
-        return errorResponse(
-          'El sistema de registro no está configurado aún. Tu consulta fue recibida y te contactaremos por email.',
-          503
-        )
-      }
-
-      console.error('[api/lead] Error al guardar lead —', new Date().toISOString())
-      return errorResponse('Error al guardar tu consulta. Por favor intenta de nuevo.', 500)
+      // Solo el tipo de error: el mensaje de Supabase puede arrastrar datos de la persona.
+      console.error(
+        `[api/lead] Error al guardar lead — ts: ${new Date().toISOString()}`,
+        err instanceof Error ? err.name : 'unknown',
+      )
+      return errorResponse(
+        'No pudimos registrar tu consulta. Inténtalo de nuevo en unos minutos o escríbenos por el formulario de contacto.',
+        500
+      )
     }
 
     // 5. Éxito

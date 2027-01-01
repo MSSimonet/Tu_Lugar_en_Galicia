@@ -114,12 +114,14 @@ export function RadioGroup({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       >
-        {options.map((opt) => (
+        {options.map((opt, i) => (
           <label
             key={opt.value}
             className="flex items-center gap-[var(--space-3)] cursor-pointer font-[family-name:var(--font-dz-ui)] [font-size:var(--text-sm)] [color:var(--dz-muted)]"
           >
+            {/* La primera opción lleva el id del campo: ahí va el foco si falta responderlo. */}
             <input
+              id={i === 0 ? name : undefined}
               type="radio"
               name={name}
               value={opt.value}
@@ -176,7 +178,7 @@ export function CheckboxGroup<T extends string>({
         aria-labelledby={labelId}
         aria-describedby={error ? errorId : undefined}
       >
-        {options.map((opt) => {
+        {options.map((opt, i) => {
           const bloqueado =
             (exclusivaActiva && opt.value !== exclusivaValue) ||
             (hayNoExclusiva && opt.value === exclusivaValue)
@@ -186,6 +188,7 @@ export function CheckboxGroup<T extends string>({
               className={`flex items-center gap-[var(--space-3)] font-[family-name:var(--font-dz-ui)] [font-size:var(--text-sm)] [color:var(--dz-muted)] ${bloqueado ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <input
+                id={i === 0 ? name : undefined}
                 type="checkbox"
                 value={opt.value}
                 checked={selected.includes(opt.value)}

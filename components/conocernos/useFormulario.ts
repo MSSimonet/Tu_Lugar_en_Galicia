@@ -3,11 +3,13 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 
 import type { LeadData } from '@/lib/leads'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import { useValidacionHibrida } from '@/lib/forms/useValidacionHibrida'
+import { esEmailValido } from '@/lib/validation'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type FormStatus = 'idle' | 'loading' | 'success' | 'partial' | 'error'
+export type FormStatus = 'idle' | 'loading' | 'success' | 'error'
 
 export type FormState = {
   // Contacto
@@ -107,10 +109,7 @@ const INITIAL_STATE: FormState = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
+/** Los errores van en el orden en que se ven los campos: el foco salta al primero de la lista. */
 function validate(form: FormState): FormErrors {
   const errors: FormErrors = {}
 
@@ -118,20 +117,14 @@ function validate(form: FormState): FormErrors {
     errors.nombreCompleto = 'Necesitamos tu nombre para poder dirigirnos a ti'
   if (!form.email.trim())
     errors.email = 'Necesitamos tu email para poder contactarte'
-  else if (!isValidEmail(form.email))
+  else if (!esEmailValido(form.email.trim()))
     errors.email = 'Ese email no parece tener el formato correcto (ej: nombre@correo.com)'
   if (!form.telefono.trim())
-    errors.telefono = 'Incluí tu teléfono con el código de país'
+    errors.telefono = 'Incluye tu teléfono con el código de país'
   if (!form.origenResidencia)
     errors.origenResidencia = 'Indícanos si ya vives en España o vienes de fuera'
   if (form.origenResidencia === 'fuera' && !form.paisResidencia.trim())
     errors.paisResidencia = 'Cuéntanos desde qué país nos escribes'
-  if (form.origenResidencia === 'en_espana' && !form.ciudadActual.trim())
-    errors.ciudadActual = 'Cuéntanos en qué ciudad o provincia vives actualmente'
-  if (form.origenResidencia === 'en_espana' && !form.tiempoEnEspana)
-    errors.tiempoEnEspana = 'Indícanos cuánto tiempo llevas viviendo en España'
-  if (form.origenResidencia === 'en_espana' && !form.objetivoBusqueda)
-    errors.objetivoBusqueda = 'Indícanos si buscas vivienda o ya tienes dónde vivir'
   if (!form.adultos)
     errors.adultos = 'Indícanos cuántos adultos se mudan'
   if (!form.hayMenores)
@@ -176,6 +169,12 @@ function validate(form: FormState): FormErrors {
   }
   if (!form.tipoLicencia)
     errors.tipoLicencia = 'Indícanos si tienes licencia de conducir'
+  if (form.origenResidencia === 'en_espana' && !form.ciudadActual.trim())
+    errors.ciudadActual = 'Cuéntanos en qué ciudad o provincia vives actualmente'
+  if (form.origenResidencia === 'en_espana' && !form.tiempoEnEspana)
+    errors.tiempoEnEspana = 'Indícanos cuánto tiempo llevas viviendo en España'
+  if (form.origenResidencia === 'en_espana' && !form.objetivoBusqueda)
+    errors.objetivoBusqueda = 'Indícanos si buscas vivienda o ya tienes dónde vivir'
   if (!form.nivelEstudios)
     errors.nivelEstudios = 'Selecciona tu nivel de estudios'
   if (!form.fechaLlegada)
@@ -409,12 +408,7 @@ export function useFormulario() {
     const validationErrors = validarParaEnviar()
     if (Object.keys(validationErrors).length > 0) {
       const firstKey = Object.keys(validationErrors)[0]
-      const el = document.getElementById(firstKey) ?? document.getElementById(`${firstKey}-error`)
-      // Foco además del scroll: el scroll solo mueve la vista, y quien navega con teclado
-      // o lector de pantalla se queda donde estaba sin enterarse de que el envío falló
-      // (mismo hueco que se corrigió en el formulario de Comunidad).
-      if (el instanceof HTMLElement && typeof el.focus === 'function') el.focus({ preventScroll: true })
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      llevarFocoA(document.getElementById(firstKey))
       return
     }
 
@@ -516,8 +510,6 @@ export function useFormulario() {
         borrarBorrador()
         limpiarTodo()
         setStatus('success')
-      } else if (res.status === 503) {
-        setStatus('partial')
       } else {
         setStatus('error')
       }

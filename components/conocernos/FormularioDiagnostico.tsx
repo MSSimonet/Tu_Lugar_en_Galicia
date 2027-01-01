@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
+import { llevarFocoA } from '@/lib/forms/llevarFocoA'
 import type { LeadData } from '@/lib/leads'
+import { MAX_TEXTO } from '@/lib/validation'
 import { useFormulario, omiteBusquedaVivienda, type FormState } from './useFormulario'
 import { SeccionFamilia } from './SeccionFamilia'
 import { SeccionVivienda } from './SeccionVivienda'
@@ -50,9 +52,10 @@ export function FormularioDiagnostico() {
   if (status === 'success') {
     return (
       <div
-        className="rounded-[var(--dz-radius-card)] bg-[var(--dz-papel)] border border-[var(--dz-borde)] p-[var(--space-12)] text-center flex flex-col items-center gap-[var(--space-6)]"
+        ref={llevarFocoA}
+        tabIndex={-1}
+        className="rounded-[var(--dz-radius-card)] bg-[var(--dz-papel)] border border-[var(--dz-borde)] p-[var(--space-12)] text-center flex flex-col items-center gap-[var(--space-6)] outline-none"
         role="status"
-        aria-live="polite"
       >
         <div className="text-4xl" aria-hidden="true">🏡</div>
         <h2 className="font-[family-name:var(--font-dz-display)] [font-size:var(--text-xl)] [color:var(--dz-ink)] font-semibold">
@@ -64,40 +67,6 @@ export function FormularioDiagnostico() {
         <Link
           href="/"
           className="inline-flex items-center justify-center font-[family-name:var(--font-dz-ui)] font-medium rounded-[var(--radius-pill)] transition-all duration-150 bg-[var(--color-laton)] text-white hover:bg-[var(--color-laton-oscuro)] tracking-[var(--tracking-ui)] uppercase px-[var(--space-6)] py-[var(--space-3)] [font-size:var(--text-sm)]"
-        >
-          Volver al inicio
-        </Link>
-      </div>
-    )
-  }
-
-  // ── Partial (503) ──────────────────────────────────────────────────────────
-
-  if (status === 'partial') {
-    return (
-      <div
-        className="rounded-[var(--dz-radius-card)] bg-[var(--dz-papel)] border border-[var(--dz-borde)] p-[var(--space-12)] text-center flex flex-col items-center gap-[var(--space-6)]"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="text-4xl" aria-hidden="true">🙏</div>
-        <h2 className="font-[family-name:var(--font-dz-display)] [font-size:var(--text-xl)] [color:var(--dz-ink)] font-semibold">
-          Recibimos tu consulta
-        </h2>
-        <p className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-sm)] [color:var(--dz-muted)] max-w-md leading-[var(--leading-cuerpo)]">
-          Anotamos tus datos y nuestro equipo se va a comunicar contigo a la brevedad.
-          Si no recibes noticias en <strong>48 horas hábiles</strong>, escríbenos
-          a través del formulario de contacto.
-        </p>
-        <Link
-          href="/contacto"
-          className="inline-flex items-center justify-center font-[family-name:var(--font-dz-ui)] font-medium rounded-[var(--radius-pill)] transition-all duration-150 bg-[var(--color-laton)] text-white hover:bg-[var(--color-laton-oscuro)] tracking-[var(--tracking-ui)] uppercase px-[var(--space-6)] py-[var(--space-3)] [font-size:var(--text-sm)]"
-        >
-          Contáctanos
-        </Link>
-        <Link
-          href="/"
-          className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-sm)] [color:var(--color-mar)] underline-offset-4 hover:underline"
         >
           Volver al inicio
         </Link>
@@ -119,21 +88,7 @@ export function FormularioDiagnostico() {
     >
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {status === 'loading' && 'Enviando tu consulta...'}
-        {status === 'error' && 'Hubo un error al enviar. Por favor intenta de nuevo.'}
       </div>
-
-      {status === 'error' && (
-        <div
-          className="rounded-[var(--dz-radius-card)] border border-[var(--color-coral)] bg-[var(--color-blanco)] p-[var(--space-4)] [font-size:var(--text-sm)] [color:var(--color-coral)]"
-          role="alert"
-          aria-live="assertive"
-        >
-          <strong>Algo salió mal al enviar tu consulta.</strong> Por favor intenta de nuevo o{' '}
-          <Link href="/contacto" className="underline hover:no-underline">
-            escríbenos por el formulario de contacto
-          </Link>.
-        </div>
-      )}
 
       {/* ── Sección 1: Tu contacto ────────────────────────────────────────── */}
       <section aria-labelledby="seccion-contacto">
@@ -149,6 +104,7 @@ export function FormularioDiagnostico() {
               onBlur={() => validarCampo('nombreCompleto')}
               className={`${inputBase} ${errors.nombreCompleto ? inputError : inputBorde}`}
               autoComplete="name"
+              maxLength={MAX_TEXTO}
               required
               aria-required="true"
               aria-invalid={errors.nombreCompleto ? true : undefined}
@@ -165,6 +121,7 @@ export function FormularioDiagnostico() {
               onBlur={() => validarCampo('email')}
               className={`${inputBase} ${errors.email ? inputError : inputBorde}`}
               autoComplete="email"
+              maxLength={MAX_TEXTO}
               required
               aria-required="true"
               aria-invalid={errors.email ? true : undefined}
@@ -182,6 +139,7 @@ export function FormularioDiagnostico() {
               placeholder="+54 9 11 1234-5678"
               className={`${inputBase} ${errors.telefono ? inputError : inputBorde}`}
               autoComplete="tel"
+              maxLength={MAX_TEXTO}
               required
               aria-required="true"
               aria-invalid={errors.telefono ? true : undefined}
@@ -219,6 +177,7 @@ export function FormularioDiagnostico() {
                 onBlur={() => validarCampo('paisResidencia')}
                 className={`${inputBase} ${errors.paisResidencia ? inputError : inputBorde}`}
                 autoComplete="country-name"
+                maxLength={MAX_TEXTO}
                 required
                 aria-required="true"
                 aria-invalid={errors.paisResidencia ? true : undefined}
@@ -475,6 +434,7 @@ export function FormularioDiagnostico() {
                 <input
                   id="ciudadActual"
                   type="text"
+                  maxLength={MAX_TEXTO}
                   value={form.ciudadActual}
                   onChange={(e) => set('ciudadActual', e.target.value)}
                   onBlur={() => validarCampo('ciudadActual')}
@@ -534,6 +494,7 @@ export function FormularioDiagnostico() {
             <input
               id="profesion"
               type="text"
+              maxLength={MAX_TEXTO}
               value={form.profesion}
               onChange={(e) => set('profesion', e.target.value)}
               onBlur={() => validarCampo('profesion')}
@@ -673,7 +634,8 @@ export function FormularioDiagnostico() {
                 aria-describedby={errors.consentimientoRGPD ? 'consentimientoRGPD-error' : undefined}
               />
               <span className="font-[family-name:var(--font-dz-ui)] [font-size:var(--text-sm)] [color:var(--dz-muted)] leading-[var(--leading-cuerpo)]">
-                Acepto el tratamiento de mis datos personales según la{' '}
+                {/* Una sola cadena: con el espacio aparte, los lectores de pantalla decían «lapolítica». */}
+                {'Acepto el tratamiento de mis datos personales según la '}
                 <Link
                   href="/politica-de-privacidad"
                   className="[color:var(--color-mar)] underline hover:no-underline"
@@ -697,6 +659,19 @@ export function FormularioDiagnostico() {
 
       {/* Submit */}
       <div className="pt-[var(--space-4)]">
+        {/* Junto al botón: arriba del formulario quedaba a seis pantallas de quien lo pulsó. */}
+        {status === 'error' && (
+          <div
+            className="mb-[var(--space-6)] rounded-[var(--dz-radius-card)] border border-[var(--color-coral)] bg-[var(--color-blanco)] p-[var(--space-4)] [font-size:var(--text-sm)] [color:var(--color-coral)]"
+            role="alert"
+          >
+            <strong>No pudimos registrar tu consulta.</strong> Tus respuestas siguen aquí: inténtalo de
+            nuevo en unos minutos o{' '}
+            <Link href="/contacto" className="underline hover:no-underline">
+              escríbenos por el formulario de contacto
+            </Link>.
+          </div>
+        )}
         <Button
           type="submit"
           size="lg"
